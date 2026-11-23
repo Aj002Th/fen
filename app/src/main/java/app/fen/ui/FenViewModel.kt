@@ -17,6 +17,7 @@ import app.fen.data.TxType
 import app.fen.data.sync.CloudSyncState
 import app.fen.data.sync.SyncOverride
 import app.fen.data.sync.WebDavConfig
+
 import app.fen.data.exchange.FenCsv
 import app.fen.data.exchange.FenTemplate
 import app.fen.data.exchange.FileDecode
@@ -40,6 +41,14 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.UUID
+
+/** 开启前检查目录的界面状态。 */
+sealed interface CloudProbe {
+    data object Idle : CloudProbe
+    data object Checking : CloudProbe
+    data class Ready(val hasRemote: Boolean) : CloudProbe
+    data class Failed(val message: String) : CloudProbe
+}
 
 class FenViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -291,12 +300,39 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
 
     val cloudSync: StateFlow<CloudSyncState> = syncEngine.state
 
+    private val _cloudProbe = MutableStateFlow<CloudProbe>(CloudProbe.Idle)
+    val cloudProbe: StateFlow<CloudProbe> = _cloudProbe.asStateFlow()
+
+    private val _cloudEnableError = MutableStateFlow<String?>(null)
+    val cloudEnableError: StateFlow<String?> = _cloudEnableError.asStateFlow()
+
+    /** 先检查目录，再决定要不要让用户确认新密码。 */
+    fun checkCloud(config: WebDavConfig, webDavPassword: String) {
+        _cloudEnableError.value = null
+        _cloudProbe.value = CloudProbe.Checking
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = syncEngine.probe(config, webDavPassword)
+            _cloudProbe.value = result.fold(
+                onSuccess = { CloudProbe.Ready(it.hasRemote) },
+                onFailure = { CloudProbe.Failed(it.message ?: "检查失败") },
+            )
+        }
+    }
+
+    fun resetCloudProbe() {
+        _cloudProbe.value = CloudProbe.Idle
+    }
+
+    fun clearCloudError() {
+        _cloudEnableError.value = null
+    }
+
     fun enableCloudSync(config: WebDavConfig, webDavPassword: String, syncPassword: String) {
+        _cloudEnableError.value = null
         viewModelScope.launch(Dispatchers.IO) {
             val result = syncEngine.enable(config, webDavPassword, syncPassword.toCharArray())
             result.exceptionOrNull()?.let { error ->
-                val message = error.message ?: "未知错误"
-                _message.value = if (message.startsWith("已开启")) message else "开启失败：$message"
+                _cloudEnableError.value = error.message ?: "开启失败"
             }
             reloadSyncedSettings()
         }
@@ -304,6 +340,8 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
 
     fun disableCloudSync() {
         syncEngine.disable()
+        _cloudProbe.value = CloudProbe.Idle
+        _cloudEnableError.value = null
         reloadSyncedSettings()
     }
 

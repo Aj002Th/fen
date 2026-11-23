@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Cloud
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -33,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +50,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.fen.data.sync.CloudSyncState
 import app.fen.data.sync.WebDavConfig
+import app.fen.ui.CloudProbe
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.DataRow
 import app.fen.ui.components.RowDivider
@@ -55,12 +61,19 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+private val ErrorColor = Color(0xFFF2583E)
+
 @Composable
 fun BackupScreen(
     onBack: () -> Unit,
     onExportBackup: (Uri) -> Unit,
     onRestore: () -> Unit,
     cloudState: CloudSyncState,
+    cloudProbe: CloudProbe,
+    cloudEnableError: String?,
+    onCheckCloud: (WebDavConfig, String) -> Unit,
+    onResetCloudProbe: () -> Unit,
+    onClearCloudError: () -> Unit,
     onEnableCloud: (WebDavConfig, String, String) -> Unit,
     onDisableCloud: () -> Unit,
     onSyncNow: () -> Unit,
@@ -72,6 +85,13 @@ fun BackupScreen(
     ) { uri -> uri?.let(onExportBackup) }
 
     var showConfig by remember { mutableStateOf(false) }
+
+    LaunchedEffect(cloudState.enabled, cloudState.connecting, cloudEnableError) {
+        if (showConfig && cloudState.enabled && !cloudState.connecting && cloudEnableError == null) {
+            showConfig = false
+            onResetCloudProbe()
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -120,30 +140,32 @@ fun BackupScreen(
         item {
             Surface(shape = RoundedCornerShape(22.dp), color = Fen.colors.surface, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    if (!cloudState.enabled) {
-                        DataRow(
+                    when {
+                        cloudState.connecting -> CloudConnectingRow()
+                        !cloudState.enabled -> DataRow(
                             title = "开启云端同步",
                             subtitle = "用你自己的 WebDAV 存一份加密账本",
                             icon = Icons.Outlined.CloudUpload,
                             tint = Color(0xFF3E8BF2),
                             onClick = { showConfig = true },
                         )
-                    } else {
-                        DataRow(
-                            title = "立即同步",
-                            subtitle = cloudStatusText(cloudState),
-                            icon = Icons.Outlined.Sync,
-                            tint = Color(0xFF3E8BF2),
-                            onClick = onSyncNow,
-                        )
-                        RowDivider(startInset = 64.dp)
-                        DataRow(
-                            title = "关闭云端同步",
-                            subtitle = "本机账本保留，不再上传",
-                            icon = Icons.Outlined.CloudOff,
-                            tint = Color(0xFFF2583E),
-                            onClick = onDisableCloud,
-                        )
+                        else -> {
+                            DataRow(
+                                title = "立即同步",
+                                subtitle = cloudStatusText(cloudState),
+                                icon = Icons.Outlined.Sync,
+                                tint = Color(0xFF3E8BF2),
+                                onClick = onSyncNow,
+                            )
+                            RowDivider(startInset = 64.dp)
+                            DataRow(
+                                title = "关闭云端同步",
+                                subtitle = "本机账本保留，不再上传",
+                                icon = Icons.Outlined.CloudOff,
+                                tint = Color(0xFFF2583E),
+                                onClick = onDisableCloud,
+                            )
+                        }
                     }
                 }
             }
@@ -185,22 +207,57 @@ fun BackupScreen(
 
     if (showConfig) {
         CloudConfigSheet(
-            busy = cloudState.syncing,
-            onDismiss = { showConfig = false },
-            onConfirm = { config, webDavPassword, syncPassword ->
-                onEnableCloud(config, webDavPassword, syncPassword)
+            probe = cloudProbe,
+            connecting = cloudState.connecting,
+            enableError = cloudEnableError,
+            onCheck = onCheckCloud,
+            onReset = {
+                onResetCloudProbe()
+                onClearCloudError()
+            },
+            onEnable = onEnableCloud,
+            onDismiss = {
                 showConfig = false
+                onResetCloudProbe()
+                onClearCloudError()
             },
         )
+    }
+}
+
+@Composable
+private fun CloudConnectingRow() {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(18.dp),
+            strokeWidth = 2.dp,
+            color = Color(0xFF3E8BF2),
+        )
+        Spacer(Modifier.size(14.dp))
+        Column {
+            Text("正在连接云端…", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "检查目录并准备第一次同步",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Fen.colors.inkSoft,
+            )
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CloudConfigSheet(
-    busy: Boolean,
+    probe: CloudProbe,
+    connecting: Boolean,
+    enableError: String?,
+    onCheck: (WebDavConfig, String) -> Unit,
+    onReset: () -> Unit,
+    onEnable: (WebDavConfig, String, String) -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: (WebDavConfig, String, String) -> Unit,
 ) {
     var endpoint by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
@@ -208,6 +265,8 @@ private fun CloudConfigSheet(
     var syncPassword by rememberSaveable { mutableStateOf("") }
     var syncPasswordConfirm by rememberSaveable { mutableStateOf("") }
     var allowInsecure by rememberSaveable { mutableStateOf(false) }
+
+    fun edited() = onReset()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -217,88 +276,163 @@ private fun CloudConfigSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("云端同步", style = MaterialTheme.typography.titleLarge)
             Text(
-                "填你自己的 WebDAV 目录。账本在上传前加密，网盘上看不到内容。",
+                "账本在上传前加密，网盘上看不到内容。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Fen.colors.inkSoft,
             )
+
             OutlinedTextField(
                 value = endpoint,
-                onValueChange = { endpoint = it },
+                onValueChange = {
+                    endpoint = it
+                    edited()
+                },
                 label = { Text("WebDAV 目录") },
                 placeholder = { Text("https://dav.example.com/fen") },
-                supportingText = {
-                    Text("填一个已存在的可写子目录，不是网盘根目录。坚果云请填 …/dav/我的坚果云/")
-                },
+                supportingText = { Text("目录需要已存在且可写。") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = username,
-                onValueChange = { username = it },
+                onValueChange = {
+                    username = it
+                    edited()
+                },
                 label = { Text("用户名") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = {
+                    password = it
+                    edited()
+                },
                 label = { Text("密码") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                value = syncPassword,
-                onValueChange = { syncPassword = it },
-                label = { Text("同步密码") },
-                supportingText = { Text("换手机时要用它打开云端账本，丢了打不开") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = syncPasswordConfirm,
-                onValueChange = { syncPasswordConfirm = it },
-                label = { Text("再输一次同步密码") },
-                isError = syncPasswordConfirm.isNotEmpty() && syncPasswordConfirm != syncPassword,
-                supportingText = {
-                    if (syncPasswordConfirm.isNotEmpty() && syncPasswordConfirm != syncPassword) {
-                        Text("两次输入的同步密码不一样")
-                    }
-                },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = allowInsecure, onCheckedChange = { allowInsecure = it })
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = allowInsecure,
+                    onCheckedChange = {
+                        allowInsecure = it
+                        edited()
+                    },
+                )
                 Text("允许 HTTP（不推荐）", style = MaterialTheme.typography.bodyMedium)
             }
-            Button(
-                onClick = {
-                    onConfirm(
-                        WebDavConfig(
-                            endpoint = endpoint.trim(),
-                            username = username.trim(),
-                            allowInsecure = allowInsecure,
-                        ),
-                        password,
-                        syncPassword,
+
+            when (probe) {
+                CloudProbe.Checking -> Text(
+                    "正在检查目录…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Fen.colors.inkSoft,
+                )
+                is CloudProbe.Failed -> Text(
+                    probe.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ErrorColor,
+                )
+                is CloudProbe.Ready -> {
+                    Text(
+                        if (probe.hasRemote) {
+                            "目录可写，云端已有账本。请输入原来的同步密码。"
+                        } else {
+                            "目录可写，云端还没有账本。设置一个同步密码。"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
                     )
-                },
-                enabled = !busy &&
-                    endpoint.isNotBlank() &&
-                    syncPassword.isNotEmpty() &&
-                    syncPassword == syncPasswordConfirm,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (busy) "正在开启…" else "开启")
+                    OutlinedTextField(
+                        value = syncPassword,
+                        onValueChange = { syncPassword = it },
+                        label = { Text(if (probe.hasRemote) "原同步密码" else "同步密码") },
+                        supportingText = { Text("换手机时要用它打开云端账本，丢了打不开") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (!probe.hasRemote) {
+                        OutlinedTextField(
+                            value = syncPasswordConfirm,
+                            onValueChange = { syncPasswordConfirm = it },
+                            label = { Text("再输一次同步密码") },
+                            isError = syncPasswordConfirm.isNotEmpty() &&
+                                syncPasswordConfirm != syncPassword,
+                            supportingText = {
+                                if (syncPasswordConfirm.isNotEmpty() &&
+                                    syncPasswordConfirm != syncPassword
+                                ) {
+                                    Text("两次输入的同步密码不一样")
+                                }
+                            },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                CloudProbe.Idle -> Unit
+            }
+
+            enableError?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ErrorColor,
+                )
+            }
+
+            val config = WebDavConfig(
+                endpoint = endpoint.trim(),
+                username = username.trim(),
+                allowInsecure = allowInsecure,
+            )
+
+            when {
+                probe is CloudProbe.Ready && probe.hasRemote -> Button(
+                    onClick = { onEnable(config, password, syncPassword) },
+                    enabled = !connecting && syncPassword.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (connecting) "正在连接…" else "开启并下载")
+                }
+                probe is CloudProbe.Ready -> Button(
+                    onClick = { onEnable(config, password, syncPassword) },
+                    enabled = !connecting &&
+                        syncPassword.isNotEmpty() &&
+                        syncPassword == syncPasswordConfirm,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (connecting) "正在连接…" else "开启并上传")
+                }
+                else -> Button(
+                    onClick = { onCheck(config, password) },
+                    enabled = !connecting &&
+                        probe !is CloudProbe.Checking &&
+                        endpoint.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        when {
+                            probe is CloudProbe.Checking -> "正在检查…"
+                            else -> "检查目录"
+                        }
+                    )
+                }
             }
         }
     }

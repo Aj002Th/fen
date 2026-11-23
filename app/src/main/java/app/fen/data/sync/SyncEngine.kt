@@ -32,10 +32,16 @@ data class CloudSyncState(
     val enabled: Boolean = false,
     val configured: Boolean = false,
     val syncing: Boolean = false,
+    val connecting: Boolean = false,
     val lastSyncAt: Long = 0L,
     val lastMessage: String? = null,
     val error: String? = null,
     val blocked: BlockedDeletion? = null,
+)
+
+/** 检查 WebDAV 目录的结果。 */
+data class CloudProbeInfo(
+    val hasRemote: Boolean,
 )
 
 enum class SyncOverride {
@@ -113,11 +119,34 @@ class SyncEngine(
         _state.value = current()
     }
 
+    /** 开启前先检查目录：存在、可写、云端有没有账本。 */
+    suspend fun probe(
+        config: WebDavConfig,
+        webDavPassword: String,
+    ): Result<CloudProbeInfo> {
+        return try {
+            val store = storeFactory(config.copy(password = webDavPassword))
+            when (store.checkWritable()) {
+                Writability.READ_ONLY -> return Result.failure(
+                    IllegalArgumentException("这个目录只能读，不能写。请换一个可写的子文件夹。")
+                )
+                Writability.MISSING -> return Result.failure(
+                    IllegalArgumentException("目录不存在。请先在网盘里创建它，再填它的地址。")
+                )
+                Writability.WRITABLE, Writability.UNKNOWN -> Unit
+            }
+            Result.success(CloudProbeInfo(hasRemote = store.stat().exists))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun enable(
         config: WebDavConfig,
         webDavPassword: String,
         syncPassword: CharArray,
     ): Result<Unit> {
+        _state.value = _state.value.copy(connecting = true, error = null)
         return try {
             val store = storeFactory(config.copy(password = webDavPassword))
             val existing = store.download()
@@ -141,15 +170,10 @@ class SyncEngine(
             // 否则会「开启成功、第一次同步 404」。
             when (store.checkWritable()) {
                 Writability.READ_ONLY -> return Result.failure(
-                    IllegalArgumentException(
-                        "这个 WebDAV 目录只能读，不能写。请选一个可写的子文件夹，" +
-                            "例如坚果云的「我的坚果云」"
-                    )
+                    IllegalArgumentException("这个目录只能读，不能写。请换一个可写的子文件夹。")
                 )
                 Writability.MISSING -> return Result.failure(
-                    IllegalArgumentException(
-                        "目录不存在。请先在网盘里创建这个文件夹，再填它的地址"
-                    )
+                    IllegalArgumentException("目录不存在。请先在网盘里创建它，再填它的地址。")
                 )
                 Writability.WRITABLE, Writability.UNKNOWN -> Unit
             }
@@ -162,7 +186,8 @@ class SyncEngine(
             local.enabled = true
             // 不要清 requireShrinkCheck：用户可能刚恢复完旧备份再来开同步。
             if (existing == null) repo.stampLegacy(clock())
-            _state.value = current(enabled = true, configured = true)
+            // 先不把 enabled 发布给界面：等第一次同步真正有结果再切。
+            // 这样失败时配置弹窗还开着，错误能就地显示、允许改。
             val first = syncNow()
             if (first.error != null) {
                 return Result.failure(
@@ -178,6 +203,8 @@ class SyncEngine(
             )
         } catch (e: Exception) {
             Result.failure(e)
+        } finally {
+            _state.value = _state.value.copy(connecting = false)
         }
     }
 
@@ -400,10 +427,12 @@ class SyncEngine(
         lastMessage: String? = _state.value.lastMessage,
         error: String? = null,
         blocked: BlockedDeletion? = null,
+        connecting: Boolean = false,
     ): CloudSyncState = CloudSyncState(
         enabled = enabled,
         configured = configured,
         syncing = false,
+        connecting = connecting,
         lastSyncAt = local.lastSyncAt,
         lastMessage = lastMessage,
         error = error,

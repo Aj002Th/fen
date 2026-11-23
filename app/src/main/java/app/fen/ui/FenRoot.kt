@@ -156,6 +156,8 @@ private fun FenContent(viewModel: FenViewModel) {
     val batches by viewModel.importBatches.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val cloudSync by viewModel.cloudSync.collectAsStateWithLifecycle()
+    val cloudProbe by viewModel.cloudProbe.collectAsStateWithLifecycle()
+    val cloudEnableError by viewModel.cloudEnableError.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -369,6 +371,11 @@ private fun FenContent(viewModel: FenViewModel) {
                                 navController.navigate("import")
                             },
                             cloudState = cloudSync,
+                            cloudProbe = cloudProbe,
+                            cloudEnableError = cloudEnableError,
+                            onCheckCloud = viewModel::checkCloud,
+                            onResetCloudProbe = viewModel::resetCloudProbe,
+                            onClearCloudError = viewModel::clearCloudError,
                             onEnableCloud = viewModel::enableCloudSync,
                             onDisableCloud = viewModel::disableCloudSync,
                             onSyncNow = viewModel::syncCloudNow,
