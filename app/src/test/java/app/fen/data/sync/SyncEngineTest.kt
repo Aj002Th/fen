@@ -4,6 +4,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncEngineTest {
@@ -179,6 +181,10 @@ class SyncEngineTest {
 
         assertEquals(1, store.uploads)
         assertFalse(state.dirty)
+        // 用户选的是「仍要上传」：云端应当变成空的本地账本，不能被合并填回来。
+        val uploaded = SyncCrypto.decrypt(store.file!!, key).payload
+        assertTrue(uploaded.transactions.isEmpty())
+        assertNull(repo.applied)
     }
 
     private class FakeRepo(var payload: SyncPayload) : SyncRepository {

@@ -135,7 +135,7 @@ class SyncEngine(
     suspend fun grant(override: SyncOverride): CloudSyncState {
         pendingOverride = override
         return try {
-            if (override == SyncOverride.USE_REMOTE) useRemote() else syncNow()
+            syncNow()
         } finally {
             pendingOverride = null
         }
@@ -166,6 +166,14 @@ class SyncEngine(
         val store = storeFactory(config.copy(password = keys.loadWebDavPassword().orEmpty()))
         val now = clock()
 
+        // 用户已经确认过要覆盖云端：只上传本机这一份，不再下载合并。
+        if (pendingOverride == SyncOverride.UPLOAD_LOCAL) {
+            return forceUpload(store, key, salt, now)
+        }
+        if (pendingOverride == SyncOverride.USE_REMOTE) {
+            return useRemote(store, key)
+        }
+
         val stat = store.stat()
         if (!stat.exists) return uploadFresh(store, key, salt, now)
 
@@ -173,7 +181,7 @@ class SyncEngine(
             if (!local.dirty) return current(lastMessage = "已是最新")
             val payload = repo.snapshot()
             val base = local.base()
-            if (base != null && pendingOverride != SyncOverride.UPLOAD_LOCAL) {
+            if (base != null) {
                 val finding = SyncMerge.shrink(payload, base)
                 if (finding.blocked) return blocked(finding)
             }
@@ -225,7 +233,7 @@ class SyncEngine(
             val remote = SyncCrypto.decrypt(remoteText, key).payload
             val localPayload = repo.snapshot()
             val outcome = SyncMerge.merge(localPayload, remote, now)
-            if (outcome.shrink.blocked && pendingOverride != SyncOverride.UPLOAD_LOCAL) {
+            if (outcome.shrink.blocked) {
                 return blocked(outcome.shrink)
             }
 
@@ -238,10 +246,25 @@ class SyncEngine(
         return current(error = "云端一直在变，稍后再试")
     }
 
-    private suspend fun useRemote(): CloudSyncState {
-        val config = local.config() ?: return current(error = "还没配置 WebDAV")
-        val key = keys.load() ?: return current(error = "同步密钥丢失，请重新开启同步")
-        val store = storeFactory(config.copy(password = keys.loadWebDavPassword().orEmpty()))
+    /** 跳过合并，直接把本机的整份快照推上去。冲突就重读标记再推，最多三次。 */
+    private suspend fun forceUpload(
+        store: SyncStore,
+        key: ByteArray,
+        salt: ByteArray,
+        now: Long,
+    ): CloudSyncState {
+        repeat(MAX_ATTEMPTS) {
+            val stat = store.stat()
+            val payload = repo.snapshot()
+            val uploaded = store.upload(encrypt(payload, key, salt, now), stat.etag)
+            if (uploaded == UploadResult.Success) {
+                return success(payload, store.stat().etag)
+            }
+        }
+        return current(error = "云端一直在变，稍后再试")
+    }
+
+    private suspend fun useRemote(store: SyncStore, key: ByteArray): CloudSyncState {
         val text = store.download() ?: return current(lastMessage = "云端还没有账")
         val remote = SyncCrypto.decrypt(text, key).payload
         repo.apply(remote)
