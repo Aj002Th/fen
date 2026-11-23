@@ -19,6 +19,7 @@ interface SyncStateStore {
     var hasCompletedSync: Boolean
     var lastSyncAt: Long
     var salt: ByteArray?
+    var iterations: Int
     fun base(): SyncPayload?
     fun saveBase(payload: SyncPayload, etag: String?)
     fun clearBase()
@@ -76,6 +77,10 @@ class SyncLocalState(context: Context) : SyncStateStore {
             putString(KEY_SALT, value?.let { Base64.getEncoder().encodeToString(it) })
         }
 
+    override var iterations: Int
+        get() = sp.getInt(KEY_ITERATIONS, SyncCrypto.DEFAULT_ITERATIONS)
+        set(value) = sp.edit { putInt(KEY_ITERATIONS, value) }
+
     override fun base(): SyncPayload? {
         if (!baseFile.isFile) return null
         return runCatching { SyncCodec.decode(baseFile.readText()) }.getOrNull()
@@ -127,6 +132,7 @@ class SyncLocalState(context: Context) : SyncStateStore {
         const val KEY_COMPLETED = "completed"
         const val KEY_LAST_SYNC_AT = "last_sync_at"
         const val KEY_SALT = "salt"
+        const val KEY_ITERATIONS = "iterations"
         const val KEY_ENDPOINT = "endpoint"
         const val KEY_USERNAME = "username"
         const val KEY_ALLOW_INSECURE = "allow_insecure"
