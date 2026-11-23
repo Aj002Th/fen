@@ -139,13 +139,19 @@ class SyncEngine(
 
             // 很多网盘的根目录只读（坚果云的 /dav/ 就是）。先问清楚，
             // 否则会「开启成功、第一次同步 404」。
-            if (store.checkWritable() == Writability.READ_ONLY) {
-                return Result.failure(
+            when (store.checkWritable()) {
+                Writability.READ_ONLY -> return Result.failure(
                     IllegalArgumentException(
                         "这个 WebDAV 目录只能读，不能写。请选一个可写的子文件夹，" +
                             "例如坚果云的「我的坚果云」"
                     )
                 )
+                Writability.MISSING -> return Result.failure(
+                    IllegalArgumentException(
+                        "目录不存在。请先在网盘里创建这个文件夹，再填它的地址"
+                    )
+                )
+                Writability.WRITABLE, Writability.UNKNOWN -> Unit
             }
 
             local.saveConfig(config)
@@ -165,7 +171,11 @@ class SyncEngine(
             }
             Result.success(Unit)
         } catch (e: GeneralSecurityException) {
-            Result.failure(IllegalArgumentException("同步密码不对"))
+            Result.failure(
+                IllegalArgumentException(
+                    "同步密码不对。如果忘了密码，请换一个空目录重新开启同步"
+                )
+            )
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -200,7 +210,7 @@ class SyncEngine(
         try {
             result = runCycle()
         } catch (e: GeneralSecurityException) {
-            result = current(error = "同步密码不对")
+            result = current(error = "同步密码不对。忘了密码的话，请换一个空目录重新开启同步")
         } catch (e: Exception) {
             result = current(error = e.message ?: "同步失败")
         }

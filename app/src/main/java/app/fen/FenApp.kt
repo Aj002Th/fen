@@ -6,6 +6,7 @@ import app.fen.data.FenDb
 import app.fen.data.FenRepository
 import app.fen.data.sync.AndroidSyncRepository
 import app.fen.data.sync.SyncEngine
+import app.fen.data.sync.SyncFileNames
 import app.fen.data.sync.SyncLocalState
 import app.fen.data.sync.SyncSecrets
 import app.fen.data.sync.SyncedPrefs
@@ -44,7 +45,7 @@ class FenApp : Application() {
             repo = AndroidSyncRepository(repository, syncedPrefs, syncLocal.deviceId),
             local = syncLocal,
             keys = SyncSecrets(this),
-            storeFactory = { WebDavSyncStore(it) },
+            storeFactory = { WebDavSyncStore(it, SyncFileNames.forApplicationId(BuildConfig.APPLICATION_ID)) },
             appVersion = BuildConfig.VERSION_NAME,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         )

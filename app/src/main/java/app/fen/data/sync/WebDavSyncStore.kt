@@ -64,7 +64,9 @@ class WebDavSyncStore(
     override suspend fun checkWritable(): Writability = withContext(Dispatchers.IO) {
         if (!isDirectory) return@withContext Writability.UNKNOWN
         val dav = propfind(baseUrl, "0")
+        if (dav.code == 404) return@withContext Writability.MISSING
         if (dav.code !in 200..299) return@withContext Writability.UNKNOWN
+        if (isMissingInMultistatus(dav)) return@withContext Writability.MISSING
 
         val xml = dav.body
         val hasPrivileges = xml.contains("privilege-set", ignoreCase = true)

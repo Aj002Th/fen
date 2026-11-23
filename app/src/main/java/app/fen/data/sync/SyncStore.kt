@@ -24,6 +24,8 @@ sealed interface UploadResult {
 enum class Writability {
     WRITABLE,
     READ_ONLY,
+    /** 目录不存在。要求用户先建好，避免把账同步到一个拼错的新目录里。 */
+    MISSING,
     UNKNOWN,
 }
 

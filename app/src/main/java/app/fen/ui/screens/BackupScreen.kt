@@ -206,6 +206,7 @@ private fun CloudConfigSheet(
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var syncPassword by rememberSaveable { mutableStateOf("") }
+    var syncPasswordConfirm by rememberSaveable { mutableStateOf("") }
     var allowInsecure by rememberSaveable { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -232,7 +233,7 @@ private fun CloudConfigSheet(
                 label = { Text("WebDAV 目录") },
                 placeholder = { Text("https://dav.example.com/fen") },
                 supportingText = {
-                    Text("填一个可写的子目录，不是网盘根目录。坚果云请填 …/dav/我的坚果云/")
+                    Text("填一个已存在的可写子目录，不是网盘根目录。坚果云请填 …/dav/我的坚果云/")
                 },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -261,6 +262,20 @@ private fun CloudConfigSheet(
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
             )
+            OutlinedTextField(
+                value = syncPasswordConfirm,
+                onValueChange = { syncPasswordConfirm = it },
+                label = { Text("再输一次同步密码") },
+                isError = syncPasswordConfirm.isNotEmpty() && syncPasswordConfirm != syncPassword,
+                supportingText = {
+                    if (syncPasswordConfirm.isNotEmpty() && syncPasswordConfirm != syncPassword) {
+                        Text("两次输入的同步密码不一样")
+                    }
+                },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = allowInsecure, onCheckedChange = { allowInsecure = it })
                 Text("允许 HTTP（不推荐）", style = MaterialTheme.typography.bodyMedium)
@@ -277,7 +292,10 @@ private fun CloudConfigSheet(
                         syncPassword,
                     )
                 },
-                enabled = !busy && endpoint.isNotBlank() && syncPassword.isNotEmpty(),
+                enabled = !busy &&
+                    endpoint.isNotBlank() &&
+                    syncPassword.isNotEmpty() &&
+                    syncPassword == syncPasswordConfirm,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(if (busy) "正在开启…" else "开启")
