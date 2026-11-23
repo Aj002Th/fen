@@ -6,13 +6,26 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import app.fen.data.exchange.UNCATEGORIZED_NAME
+import app.fen.data.sync.SyncCodec
+import app.fen.data.sync.SyncEntityType
+import app.fen.data.sync.SyncPayload
+import app.fen.data.sync.SyncTombstone
+import app.fen.data.sync.SyncedCategory
+import app.fen.data.sync.SyncedImportBatch
+import app.fen.data.sync.SyncedTx
 import java.util.UUID
 
 /**
  * 极简本地存储：手写 SQLite，避免在 AGP 9 / Kotlin 2.4 上引入注解处理器。
  * 金额统一使用「分」为单位的 Long，避免浮点误差。
  */
-class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VERSION) {
+class FenDb(
+    context: Context,
+    private val deviceId: String = "",
+    private val clock: () -> Long = System::currentTimeMillis,
+) : SQLiteOpenHelper(context, "fen.db", null, DB_VERSION) {
+
+    private fun stamp(): SyncStamp = SyncStamp(clock(), deviceId)
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
@@ -27,7 +40,9 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
                 type TEXT NOT NULL,
                 icon TEXT NOT NULL DEFAULT 'other',
                 color INTEGER NOT NULL,
-                sort_order INTEGER NOT NULL DEFAULT 0
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL DEFAULT 0,
+                updated_by TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent()
         )
@@ -40,7 +55,9 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
                 category_id TEXT,
                 note TEXT NOT NULL DEFAULT '',
                 occurred_at INTEGER NOT NULL,
-                import_batch TEXT
+                import_batch TEXT,
+                updated_at INTEGER NOT NULL DEFAULT 0,
+                updated_by TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent()
         )
@@ -52,7 +69,20 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
                 label TEXT NOT NULL DEFAULT '',
                 created_at INTEGER NOT NULL,
                 rows INTEGER NOT NULL,
-                file_hash TEXT
+                file_hash TEXT,
+                updated_at INTEGER NOT NULL DEFAULT 0,
+                updated_by TEXT NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE sync_tombstone(
+                entity TEXT NOT NULL,
+                id TEXT NOT NULL,
+                deleted_at INTEGER NOT NULL,
+                deleted_by TEXT NOT NULL,
+                PRIMARY KEY(entity, id)
             )
             """.trimIndent()
         )
@@ -138,6 +168,45 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
         if (oldVersion < 9) {
             addBuiltinCategories(db)
         }
+        if (oldVersion < 10) {
+            addColumnIfMissing(db, "category", "updated_at", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "category", "updated_by", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "tx", "updated_at", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "tx", "updated_by", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "import_batch", "updated_at", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "import_batch", "updated_by", "TEXT NOT NULL DEFAULT ''")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS sync_tombstone(
+                    entity TEXT NOT NULL,
+                    id TEXT NOT NULL,
+                    deleted_at INTEGER NOT NULL,
+                    deleted_by TEXT NOT NULL,
+                    PRIMARY KEY(entity, id)
+                )
+                """.trimIndent()
+            )
+            migrateBuiltinCategoryIds(db)
+        }
+    }
+
+    private fun addColumnIfMissing(
+        db: SQLiteDatabase,
+        table: String,
+        column: String,
+        definition: String,
+    ) {
+        val exists = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            var found = false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(cursor.getColumnIndexOrThrow("name")) == column) {
+                    found = true
+                    break
+                }
+            }
+            found
+        }
+        if (!exists) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
     }
 
     /** 补上 v9 新增的转账 / 退款。缺哪个补哪个，已有的不改。 */
@@ -179,7 +248,7 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
                     icon = category.icon,
                     color = category.color,
                     sortOrder = order,
-                ).toValues(),
+                ).toValues(stamp()),
             )
         }
     }
@@ -210,35 +279,64 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
         null, null, null, null, "occurred_at DESC",
     ).use { c -> c.mapAll { it.toTx() } }
 
-    fun insertTx(tx: Tx) {
-        writableDatabase.insertOrThrow("tx", null, tx.toValues())
+    fun insertTx(tx: Tx) = insertTx(tx, stamp())
+
+    fun insertTx(tx: Tx, stamp: SyncStamp) {
+        writableDatabase.insertOrThrow("tx", null, tx.toValues(stamp))
     }
 
-    fun updateTx(tx: Tx) {
-        writableDatabase.update("tx", tx.toValues(), "id = ?", arrayOf(tx.id))
+    fun updateTx(tx: Tx) = updateTx(tx, stamp())
+
+    fun updateTx(tx: Tx, stamp: SyncStamp) {
+        writableDatabase.update("tx", tx.toValues(stamp), "id = ?", arrayOf(tx.id))
     }
 
     fun deleteTx(id: String) {
-        writableDatabase.delete("tx", "id = ?", arrayOf(id))
-    }
-
-    fun insertCategory(category: Category) {
-        writableDatabase.insertOrThrow("category", null, category.toValues())
-    }
-
-    fun updateCategory(category: Category) {
-        writableDatabase.update("category", category.toValues(), "id = ?", arrayOf(category.id))
-    }
-
-    /** 同一类型内按给定顺序重写 sort_order；另一类型不动。 */
-    fun reorderCategories(type: TxType, orderedIds: List<String>) {
         val db = writableDatabase
         db.beginTransaction()
         try {
+            putTombstone(db, SyncEntityType.TRANSACTION, id, stamp())
+            db.delete("tx", "id = ?", arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun insertCategory(category: Category) = insertCategory(category, stamp())
+
+    fun insertCategory(category: Category, stamp: SyncStamp) {
+        writableDatabase.insertOrThrow("category", null, category.toValues(stamp))
+    }
+
+    fun updateCategory(category: Category) = updateCategory(category, stamp())
+
+    fun updateCategory(category: Category, stamp: SyncStamp) {
+        writableDatabase.update("category", category.toValues(stamp), "id = ?", arrayOf(category.id))
+    }
+
+    /** 同一类型内按给定顺序重写 sort_order；另一类型不动。只给真的挪了位置的分类记修改时间。 */
+    fun reorderCategories(type: TxType, orderedIds: List<String>) {
+        val db = writableDatabase
+        val current = mutableMapOf<String, Int>()
+        db.rawQuery(
+            "SELECT id, sort_order FROM category WHERE type = ?",
+            arrayOf(type.name),
+        ).use { cursor ->
+            while (cursor.moveToNext()) current[cursor.getString(0)] = cursor.getInt(1)
+        }
+        val now = stamp()
+        db.beginTransaction()
+        try {
             orderedIds.forEachIndexed { index, id ->
+                if (current[id] == index) return@forEachIndexed
                 db.update(
                     "category",
-                    ContentValues().apply { put("sort_order", index) },
+                    ContentValues().apply {
+                        put("sort_order", index)
+                        put("updated_at", now.updatedAt)
+                        put("updated_by", now.updatedBy)
+                    },
                     "id = ? AND type = ?",
                     arrayOf(id, type.name),
                 )
@@ -250,14 +348,27 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
     }
 
     fun deleteCategory(id: String) {
-        writableDatabase.delete("category", "id = ?", arrayOf(id))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            putTombstone(db, SyncEntityType.CATEGORY, id, stamp())
+            db.delete("category", "id = ?", arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
-    /** 把某个分类下的所有流水转移到另一个分类 */
+    /** 把某个分类下的所有流水转移到另一个分类。被挪的流水算一次修改。 */
     fun reassignCategory(fromId: String, toId: String) {
+        val now = stamp()
         writableDatabase.update(
             "tx",
-            ContentValues().apply { put("category_id", toId) },
+            ContentValues().apply {
+                put("category_id", toId)
+                put("updated_at", now.updatedAt)
+                put("updated_by", now.updatedBy)
+            },
             "category_id = ?",
             arrayOf(fromId),
         )
@@ -266,13 +377,48 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
     /** 删除分类以及它名下的所有流水 */
     fun deleteCategoryWithTransactions(id: String) {
         val db = writableDatabase
+        val now = stamp()
         db.beginTransaction()
         try {
+            tombstoneTransactions(db, "category_id = ?", arrayOf(id), now)
+            putTombstone(db, SyncEntityType.CATEGORY, id, now)
             db.delete("tx", "category_id = ?", arrayOf(id))
             db.delete("category", "id = ?", arrayOf(id))
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+        }
+    }
+
+    private fun putTombstone(
+        db: SQLiteDatabase,
+        entity: SyncEntityType,
+        id: String,
+        at: SyncStamp,
+    ) {
+        db.insertWithOnConflict(
+            "sync_tombstone",
+            null,
+            ContentValues().apply {
+                put("entity", entity.name)
+                put("id", id)
+                put("deleted_at", at.updatedAt)
+                put("deleted_by", at.updatedBy)
+            },
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+    }
+
+    private fun tombstoneTransactions(
+        db: SQLiteDatabase,
+        selection: String,
+        args: Array<String>,
+        at: SyncStamp,
+    ) {
+        db.rawQuery("SELECT id FROM tx WHERE $selection", args).use { cursor ->
+            while (cursor.moveToNext()) {
+                putTombstone(db, SyncEntityType.TRANSACTION, cursor.getString(0), at)
+            }
         }
     }
 
@@ -386,8 +532,15 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
 
     fun clearTransactions() {
         val db = writableDatabase
+        val now = stamp()
         db.beginTransaction()
         try {
+            tombstoneTransactions(db, "1 = 1", emptyArray(), now)
+            db.rawQuery("SELECT id FROM import_batch", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    putTombstone(db, SyncEntityType.IMPORT_BATCH, cursor.getString(0), now)
+                }
+            }
             db.delete("tx", null, null)
             db.delete("import_batch", null, null)
             db.setTransactionSuccessful()
@@ -402,10 +555,11 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
      */
     fun insertImport(newCategories: List<Category>, txs: List<Tx>, batch: ImportBatch) {
         val db = writableDatabase
+        val now = stamp()
         db.beginTransaction()
         try {
-            newCategories.forEach { db.insertOrThrow("category", null, it.toValues()) }
-            txs.forEach { db.insertOrThrow("tx", null, it.toValues()) }
+            newCategories.forEach { db.insertOrThrow("category", null, it.toValues(now)) }
+            txs.forEach { db.insertOrThrow("tx", null, it.toValues(now)) }
             db.insertOrThrow("import_batch", null, ContentValues().apply {
                 put("id", batch.id)
                 put("source", batch.source)
@@ -413,6 +567,8 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
                 put("created_at", batch.createdAt)
                 put("rows", batch.rows)
                 put("file_hash", batch.fileHash)
+                put("updated_at", now.updatedAt)
+                put("updated_by", now.updatedBy)
             })
             db.setTransactionSuccessful()
         } finally {
@@ -459,8 +615,11 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
     /** 删除一次导入以及它写入的全部流水 */
     fun deleteImportBatch(id: String) {
         val db = writableDatabase
+        val now = stamp()
         db.beginTransaction()
         try {
+            tombstoneTransactions(db, "import_batch = ?", arrayOf(id), now)
+            putTombstone(db, SyncEntityType.IMPORT_BATCH, id, now)
             db.delete("tx", "import_batch = ?", arrayOf(id))
             db.delete("import_batch", "id = ?", arrayOf(id))
             db.setTransactionSuccessful()
@@ -472,13 +631,33 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
     /** 备份恢复：整体替换分类与流水（批次记录一并清空） */
     fun replaceAll(categories: List<Category>, txs: List<Tx>) {
         val db = writableDatabase
+        val now = stamp()
         db.beginTransaction()
         try {
+            val keepCategories = categories.mapTo(HashSet()) { it.id }
+            val keepTxs = txs.mapTo(HashSet()) { it.id }
+            db.rawQuery("SELECT id FROM category", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0)
+                    if (id !in keepCategories) putTombstone(db, SyncEntityType.CATEGORY, id, now)
+                }
+            }
+            db.rawQuery("SELECT id FROM tx", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0)
+                    if (id !in keepTxs) putTombstone(db, SyncEntityType.TRANSACTION, id, now)
+                }
+            }
+            db.rawQuery("SELECT id FROM import_batch", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    putTombstone(db, SyncEntityType.IMPORT_BATCH, cursor.getString(0), now)
+                }
+            }
             db.delete("tx", null, null)
             db.delete("category", null, null)
             db.delete("import_batch", null, null)
-            categories.forEach { db.insertOrThrow("category", null, it.toValues()) }
-            txs.forEach { db.insertOrThrow("tx", null, it.toValues()) }
+            categories.forEach { db.insertOrThrow("category", null, it.toValues(now)) }
+            txs.forEach { db.insertOrThrow("tx", null, it.toValues(now)) }
             // 备份里如果还有 category_id = NULL 的流水，也归到真实的「未分类」
             for (type in TxType.entries) {
                 val hasNull = db.rawQuery(
@@ -529,7 +708,7 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
                 icon = if (type == TxType.INCOME) "other_income" else "other",
                 color = 0xFF7C8794,
                 sortOrder = order,
-            ).toValues(),
+            ).toValues(stamp()),
         )
         return id
     }
@@ -561,7 +740,193 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
         }
     }
 
-    private fun Tx.toValues() = ContentValues().apply {
+    /** 本机全部同步对象，带着各自的修改时间和墓碑。 */
+    fun syncSnapshot(): SyncPayload {
+        val categories = readableDatabase.query(
+            "category",
+            arrayOf("id", "name", "type", "icon", "color", "sort_order", "updated_at", "updated_by"),
+            null, null, null, null, "sort_order",
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        SyncedCategory(
+                            id = cursor.getString(0),
+                            name = cursor.getString(1),
+                            type = cursor.getString(2),
+                            icon = cursor.getString(3),
+                            color = cursor.getLong(4),
+                            sortOrder = cursor.getInt(5),
+                            updatedAt = cursor.getLong(6),
+                            updatedBy = cursor.getString(7),
+                        )
+                    )
+                }
+            }
+        }
+
+        val transactions = readableDatabase.query(
+            "tx",
+            arrayOf(
+                "id", "type", "amount", "category_id", "note",
+                "occurred_at", "import_batch", "updated_at", "updated_by",
+            ),
+            null, null, null, null, "occurred_at DESC",
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        SyncedTx(
+                            id = cursor.getString(0),
+                            type = cursor.getString(1),
+                            amount = cursor.getLong(2),
+                            categoryId = cursor.getString(3),
+                            note = cursor.getString(4),
+                            occurredAt = cursor.getLong(5),
+                            importBatch = cursor.getString(6),
+                            updatedAt = cursor.getLong(7),
+                            updatedBy = cursor.getString(8),
+                        )
+                    )
+                }
+            }
+        }
+
+        val batches = readableDatabase.query(
+            "import_batch",
+            arrayOf("id", "source", "label", "created_at", "rows", "file_hash", "updated_at", "updated_by"),
+            null, null, null, null, "created_at DESC",
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        SyncedImportBatch(
+                            id = cursor.getString(0),
+                            source = cursor.getString(1),
+                            label = cursor.getString(2),
+                            createdAt = cursor.getLong(3),
+                            rows = cursor.getInt(4),
+                            fileHash = cursor.getString(5),
+                            updatedAt = cursor.getLong(6),
+                            updatedBy = cursor.getString(7),
+                        )
+                    )
+                }
+            }
+        }
+
+        val tombstones = readableDatabase.query(
+            "sync_tombstone",
+            arrayOf("entity", "id", "deleted_at", "deleted_by"),
+            null, null, null, null, null,
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val entity = runCatching {
+                        SyncEntityType.valueOf(cursor.getString(0))
+                    }.getOrNull() ?: continue
+                    add(
+                        SyncTombstone(
+                            entity = entity,
+                            id = cursor.getString(1),
+                            deletedAt = cursor.getLong(2),
+                            deletedBy = cursor.getString(3),
+                        )
+                    )
+                }
+            }
+        }
+
+        return SyncPayload(
+            schemaVersion = SyncCodec.CURRENT_SCHEMA,
+            syncedAt = clock(),
+            categories = categories,
+            transactions = transactions,
+            importBatches = batches,
+            tombstones = tombstones,
+        )
+    }
+
+    /** 把合并后的整份快照写回本机，保留每条记录原来的修改时间。 */
+    fun applySync(payload: SyncPayload) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("tx", null, null)
+            db.delete("category", null, null)
+            db.delete("import_batch", null, null)
+            db.delete("sync_tombstone", null, null)
+
+            payload.categories.forEach { item ->
+                db.insertOrThrow("category", null, ContentValues().apply {
+                    put("id", item.id)
+                    put("name", item.name)
+                    put("type", item.type)
+                    put("icon", item.icon)
+                    put("color", item.color)
+                    put("sort_order", item.sortOrder)
+                    put("updated_at", item.updatedAt)
+                    put("updated_by", item.updatedBy)
+                })
+            }
+            payload.transactions.forEach { item ->
+                db.insertOrThrow("tx", null, ContentValues().apply {
+                    put("id", item.id)
+                    put("type", item.type)
+                    put("amount", item.amount)
+                    put("category_id", item.categoryId)
+                    put("note", item.note)
+                    put("occurred_at", item.occurredAt)
+                    put("import_batch", item.importBatch)
+                    put("updated_at", item.updatedAt)
+                    put("updated_by", item.updatedBy)
+                })
+            }
+            payload.importBatches.forEach { item ->
+                db.insertOrThrow("import_batch", null, ContentValues().apply {
+                    put("id", item.id)
+                    put("source", item.source)
+                    put("label", item.label)
+                    put("created_at", item.createdAt)
+                    put("rows", item.rows)
+                    put("file_hash", item.fileHash)
+                    put("updated_at", item.updatedAt)
+                    put("updated_by", item.updatedBy)
+                })
+            }
+            payload.tombstones.forEach { item ->
+                db.insertWithOnConflict("sync_tombstone", null, ContentValues().apply {
+                    put("entity", item.entity.name)
+                    put("id", item.id)
+                    put("deleted_at", item.deletedAt)
+                    put("deleted_by", item.deletedBy)
+                }, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** 打开同步时，把同步之前就存在的旧记录盖成这一刻。 */
+    fun stampLegacyRecords(at: Long) {
+        val db = writableDatabase
+        val values = ContentValues().apply {
+            put("updated_at", at)
+            put("updated_by", deviceId)
+        }
+        db.beginTransaction()
+        try {
+            for (table in listOf("category", "tx", "import_batch")) {
+                db.update(table, values, "updated_at = 0", null)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun Tx.toValues(stamp: SyncStamp) = ContentValues().apply {
         put("id", id)
         put("type", type.name)
         put("amount", amount)
@@ -569,19 +934,23 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
         put("note", note)
         put("occurred_at", occurredAt)
         put("import_batch", importBatch)
+        put("updated_at", stamp.updatedAt)
+        put("updated_by", stamp.updatedBy)
     }
 
-    private fun Category.toValues() = ContentValues().apply {
+    private fun Category.toValues(stamp: SyncStamp) = ContentValues().apply {
         put("id", id)
         put("name", name)
         put("type", type.name)
         put("icon", icon)
         put("color", color)
         put("sort_order", sortOrder)
+        put("updated_at", stamp.updatedAt)
+        put("updated_by", stamp.updatedBy)
     }
 
     private companion object {
-        const val DB_VERSION = 9
+        const val DB_VERSION = 10
     }
 }
 

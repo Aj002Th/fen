@@ -1,6 +1,7 @@
 package app.fen.data
 
 import app.fen.data.exchange.ImportPlan
+import app.fen.data.sync.SyncPayload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,7 +11,10 @@ import java.util.UUID
  * 目前数据量很小，整库加载进内存 + 写后刷新即可。
  * 等账单量级上来后再换成增量查询。
  */
-class FenRepository(private val db: FenDb) {
+class FenRepository(
+    private val db: FenDb,
+    private val onLocalChange: () -> Unit = {},
+) {
 
     private val _snapshot = MutableStateFlow(load())
     val snapshot: StateFlow<Snapshot> = _snapshot.asStateFlow()
@@ -22,6 +26,12 @@ class FenRepository(private val db: FenDb) {
 
     fun refresh() {
         _snapshot.value = load()
+    }
+
+    /** 本地写成功之后：通知同步有改动，再刷新界面状态。 */
+    private fun afterWrite() {
+        onLocalChange()
+        refresh()
     }
 
     fun addTransaction(
@@ -41,17 +51,17 @@ class FenRepository(private val db: FenDb) {
                 occurredAt = occurredAt,
             )
         )
-        refresh()
+        afterWrite()
     }
 
     fun updateTransaction(tx: Tx) {
         db.updateTx(tx)
-        refresh()
+        afterWrite()
     }
 
     fun deleteTransaction(id: String) {
         db.deleteTx(id)
-        refresh()
+        afterWrite()
     }
 
     fun addCategory(name: String, type: TxType, icon: String, color: Long) {
@@ -65,36 +75,36 @@ class FenRepository(private val db: FenDb) {
                 sortOrder = db.nextCategoryOrder(),
             )
         )
-        refresh()
+        afterWrite()
     }
 
     fun updateCategory(category: Category) {
         db.updateCategory(category)
-        refresh()
+        afterWrite()
     }
 
     /** 记账页读的就是这个顺序，写完立刻生效。 */
     fun reorderCategories(type: TxType, orderedIds: List<String>) {
         db.reorderCategories(type, orderedIds)
-        refresh()
+        afterWrite()
     }
 
     fun deleteCategory(id: String) {
         db.deleteCategory(id)
-        refresh()
+        afterWrite()
     }
 
     /** 转移流水并删除分类 */
     fun mergeCategory(fromId: String, intoId: String) {
         db.reassignCategory(fromId, intoId)
         db.deleteCategory(fromId)
-        refresh()
+        afterWrite()
     }
 
     /** 删除分类以及它名下的所有流水 */
     fun deleteCategoryWithTransactions(id: String) {
         db.deleteCategoryWithTransactions(id)
-        refresh()
+        afterWrite()
     }
 
     fun transactionCount(categoryId: String): Int = db.countTransactions(categoryId)
@@ -105,13 +115,13 @@ class FenRepository(private val db: FenDb) {
     fun applyImport(plan: ImportPlan, batch: ImportBatch) {
         if (plan.transactions.isEmpty()) return
         db.insertImport(plan.newCategories, plan.transactions, batch)
-        refresh()
+        afterWrite()
     }
 
     /** 恢复 Fen JSON 备份：整体替换（覆盖）现有分类与流水。 */
     fun restoreBackup(backup: FenBackup) {
         db.replaceAll(backup.categories, backup.transactions)
-        refresh()
+        afterWrite()
     }
 
     fun importBatches(): List<ImportBatch> = db.importBatches()
@@ -123,18 +133,31 @@ class FenRepository(private val db: FenDb) {
     /** 撤销一次导入：删除该批次写入的流水与批次记录（保留导入时新建的空分类）。 */
     fun deleteImportBatch(id: String) {
         db.deleteImportBatch(id)
+        afterWrite()
+    }
+
+    /* ------------------------------ 云端同步 ------------------------------ */
+
+    fun syncSnapshot(): SyncPayload = db.syncSnapshot()
+
+    /** 应用合并结果。这不是本地新改动，不触发同步脏标记。 */
+    fun applySync(payload: SyncPayload) {
+        db.applySync(payload)
         refresh()
     }
+
+    /** 打开同步时，给同步之前就存在的旧记录补上修改时间。 */
+    fun stampLegacy(at: Long) = db.stampLegacyRecords(at)
 
     /** 开发/验收用：生成演示数据 */
     fun seedDemoData(count: Int = 400, daysBack: Int = 180) {
         db.seedDemoData(count, daysBack)
-        refresh()
+        afterWrite()
     }
 
     /** 开发/验收用：清空流水（保留分类） */
     fun clearTransactions() {
         db.clearTransactions()
-        refresh()
+        afterWrite()
     }
 }
