@@ -173,7 +173,7 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
                 "category",
                 null,
                 Category(
-                    id = UUID.randomUUID().toString(),
+                    id = category.id,
                     name = category.name,
                     type = category.type,
                     icon = category.icon,
@@ -186,24 +186,16 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
 
     private fun seed(db: SQLiteDatabase) {
         var order = 0
-        fun add(name: String, type: TxType, icon: String, color: Long) {
+        BuiltinCategories.all().forEach { category ->
             db.insert("category", null, ContentValues().apply {
-                put("id", UUID.randomUUID().toString())
-                put("name", name)
-                put("type", type.name)
-                put("icon", icon)
-                put("color", color)
+                put("id", category.id)
+                put("name", category.name)
+                put("type", category.type.name)
+                put("icon", category.icon)
+                put("color", category.color)
                 put("sort_order", order++)
             })
         }
-
-        (BuiltinCategories.expense + BuiltinCategories.income).forEach { category ->
-            add(category.name, category.type, category.icon, category.color)
-        }
-
-        // 「未分类」是一个真实分类，手工记账时也能直接选
-        ensureUncategorized(db, TxType.EXPENSE)
-        ensureUncategorized(db, TxType.INCOME)
     }
 
     fun categories(): List<Category> = readableDatabase.query(
@@ -511,13 +503,19 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
     fun ensureUncategorized(type: TxType): String = ensureUncategorized(writableDatabase, type)
 
     private fun ensureUncategorized(db: SQLiteDatabase, type: TxType): String {
+        val stableId = BuiltinCategories.uncategorizedId(type)
+        if (stableId != null) {
+            db.rawQuery("SELECT id FROM category WHERE id = ? LIMIT 1", arrayOf(stableId)).use {
+                if (it.moveToFirst()) return stableId
+            }
+        }
         db.rawQuery(
             "SELECT id FROM category WHERE name = ? AND type = ? LIMIT 1",
             arrayOf(UNCATEGORIZED_NAME, type.name),
         ).use { cursor ->
             if (cursor.moveToFirst()) return cursor.getString(0)
         }
-        val id = UUID.randomUUID().toString()
+        val id = stableId ?: UUID.randomUUID().toString()
         val order = db.rawQuery("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM category", null).use {
             if (it.moveToFirst()) it.getInt(0) else 0
         }
@@ -534,6 +532,33 @@ class FenDb(context: Context) : SQLiteOpenHelper(context, "fen.db", null, DB_VER
             ).toValues(),
         )
         return id
+    }
+
+    /**
+     * 把「类型和名字都还是预置值、而且正好一条」的分类换成固定 id。
+     * 改过名、或多条同名的保留原 id，避免把用户自建的同名分类并错。
+     */
+    private fun migrateBuiltinCategoryIds(db: SQLiteDatabase) {
+        BuiltinCategories.all().forEach { entry ->
+            val targetExists = db.rawQuery(
+                "SELECT 1 FROM category WHERE id = ? LIMIT 1",
+                arrayOf(entry.id),
+            ).use { it.moveToFirst() }
+            if (targetExists) return@forEach
+            val legacy = mutableListOf<String>()
+            db.rawQuery(
+                "SELECT id FROM category WHERE type = ? AND name = ?",
+                arrayOf(entry.type.name, entry.name),
+            ).use {
+                while (it.moveToNext()) legacy.add(it.getString(0))
+            }
+            if (legacy.size != 1) return@forEach
+            db.execSQL("UPDATE category SET id = ? WHERE id = ?", arrayOf(entry.id, legacy[0]))
+            db.execSQL(
+                "UPDATE tx SET category_id = ? WHERE category_id = ?",
+                arrayOf(entry.id, legacy[0]),
+            )
+        }
     }
 
     private fun Tx.toValues() = ContentValues().apply {
