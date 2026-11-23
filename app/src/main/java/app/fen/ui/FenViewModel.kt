@@ -295,7 +295,8 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val result = syncEngine.enable(config, webDavPassword, syncPassword.toCharArray())
             result.exceptionOrNull()?.let { error ->
-                _message.value = "开启失败：${error.message ?: "未知错误"}"
+                val message = error.message ?: "未知错误"
+                _message.value = if (message.startsWith("已开启")) message else "开启失败：$message"
             }
             reloadSyncedSettings()
         }

@@ -98,8 +98,9 @@ object SyncMerge {
             it.id !in uploadedTx && (countTombstones || it.id !in uploadedTxTombs)
         }
         val maxTx = maxOf(uploaded.transactions.size, reference.transactions.size)
+        val minTx = if (countTombstones) 1 else MIN_REMOVED
         val txBlocked = (uploaded.transactions.isEmpty() && reference.transactions.isNotEmpty()) ||
-            (unexplainedTx >= MIN_REMOVED && unexplainedTx * 2 >= maxTx)
+            (unexplainedTx >= minTx && (countTombstones || unexplainedTx * 2 >= maxTx))
 
         val uploadedCategories = uploaded.categories.mapTo(HashSet()) { it.id }
         val uploadedCategoryTombs = uploaded.tombstones
@@ -110,9 +111,11 @@ object SyncMerge {
             it.id !in uploadedCategories && (countTombstones || it.id !in uploadedCategoryTombs)
         }
         val maxCategories = maxOf(uploaded.categories.size, reference.categories.size)
+        val minCategories = if (countTombstones) 1 else MIN_REMOVED
         val categoryBlocked =
             (uploaded.categories.isEmpty() && reference.categories.isNotEmpty()) ||
-                (unexplainedCategories >= MIN_REMOVED && unexplainedCategories * 2 >= maxCategories)
+                (unexplainedCategories >= minCategories &&
+                    (countTombstones || unexplainedCategories * 2 >= maxCategories))
 
         return ShrinkFinding(
             blocked = txBlocked || categoryBlocked,

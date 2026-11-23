@@ -221,6 +221,38 @@ class SyncEngineTest {
         assertEquals(10, uploaded.transactions.size)
     }
 
+    @Test
+    fun useRemoteReplacesLocalExactly() = runBlocking {
+        val repo = FakeRepo(SyncPayload(transactions = listOf(tx("local"))))
+        val remote = SyncPayload(transactions = listOf(tx("remote")))
+        val state = FakeState().apply {
+            this.salt = this@SyncEngineTest.salt
+            dirty = true
+        }
+        val store = FakeStore(file = remoteFile(remote), etag = "e2")
+        engine(repo, state, store, this).grant(SyncOverride.USE_REMOTE)
+
+        assertEquals(setOf("remote"), repo.payload.transactions.map { it.id }.toSet())
+        assertEquals(0, store.uploads)
+    }
+
+    @Test
+    fun restoreShrinkFlagSurvivesBlockedSync() = runBlocking {
+        val base = SyncPayload(transactions = (1..10).map { tx("t$it") })
+        val repo = FakeRepo(SyncPayload())
+        val state = FakeState().apply {
+            this.salt = this@SyncEngineTest.salt
+            saveBase(base, "e1")
+            dirty = true
+            requireShrinkCheck = true
+        }
+        val store = FakeStore(file = "x", etag = "e1")
+        val result = engine(repo, state, store, this).syncNow()
+
+        assertNotNull(result.blocked)
+        assertTrue(state.requireShrinkCheck)
+    }
+
     private class FakeRepo(var payload: SyncPayload) : SyncRepository {
         var applied: SyncPayload? = null
         override fun snapshot(): SyncPayload = payload
@@ -228,6 +260,11 @@ class SyncEngineTest {
             applied = payload
             this.payload = payload
             return payload
+        }
+
+        override fun replace(payload: SyncPayload) {
+            applied = payload
+            this.payload = payload
         }
 
         override fun stampLegacy(now: Long) = Unit

@@ -177,7 +177,7 @@ class FenDb(
         if (oldVersion < 8) {
             // 「未分类」成为真实分类；NULL / 已删除分类的流水一并归进去
             for (type in TxType.entries) {
-                val id = ensureUncategorized(db, type)
+                val id = ensureUncategorized(db, type, SyncStamp(0L, ""))
                 db.execSQL(
                     """
                     UPDATE tx SET category_id = ?
@@ -253,7 +253,7 @@ class FenDb(
                     icon = category.icon,
                     color = category.color,
                     sortOrder = order,
-                ).toValues(stamp()),
+                ).toValues(SyncStamp(0L, "")),
             )
         }
     }
@@ -686,7 +686,11 @@ class FenDb(
     /** 确保「未分类」是一个真实分类，返回它的 id。 */
     fun ensureUncategorized(type: TxType): String = ensureUncategorized(writableDatabase, type)
 
-    private fun ensureUncategorized(db: SQLiteDatabase, type: TxType): String {
+    private fun ensureUncategorized(
+        db: SQLiteDatabase,
+        type: TxType,
+        at: SyncStamp = stamp(),
+    ): String {
         val stableId = BuiltinCategories.uncategorizedId(type)
         if (stableId != null) {
             db.rawQuery("SELECT id FROM category WHERE id = ? LIMIT 1", arrayOf(stableId)).use {
@@ -713,7 +717,7 @@ class FenDb(
                 icon = if (type == TxType.INCOME) "other_income" else "other",
                 color = 0xFF7C8794,
                 sortOrder = order,
-            ).toValues(stamp()),
+            ).toValues(at),
         )
         return id
     }

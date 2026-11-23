@@ -144,6 +144,18 @@ class SyncMergeTest {
     }
 
     @Test
+    fun strictCheckBlocksOnAnyMissingRecord() {
+        val tombstones = listOf(SyncTombstone(SyncEntityType.TRANSACTION, "t1", 30, "a"))
+        val local = SyncPayload(
+            tombstones = tombstones,
+            transactions = (2..10).map { tx("t$it", at = 1) },
+        )
+        val remote = SyncPayload(transactions = (1..10).map { tx("t$it", at = 10) })
+        assertFalse(SyncMerge.shrink(local, remote).blocked)
+        assertTrue(SyncMerge.shrink(local, remote, countTombstones = true).blocked)
+    }
+
+    @Test
     fun settingsZeroTimestampsKeepLocal() {
         val local = SyncPayload(settings = listOf(SyncedSetting("themeMode", "2", 0, "")))
         val remote = SyncPayload(settings = listOf(SyncedSetting("themeMode", "0", 0, "")))

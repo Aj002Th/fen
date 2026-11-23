@@ -20,6 +20,13 @@ sealed interface UploadResult {
     data object Conflict : UploadResult
 }
 
+/** 目录能不能写。UNKNOWN 表示服务器没告诉我们，交给第一次上传去试。 */
+enum class Writability {
+    WRITABLE,
+    READ_ONLY,
+    UNKNOWN,
+}
+
 /**
  * 备份源只做三件事：看看云端有没有、下载整份、条件上传。
  * 合并和加密都不知道对方是 WebDAV 还是别的。
@@ -39,4 +46,7 @@ interface SyncStore {
         ifMatch: String?,
         createOnly: Boolean = false,
     ): UploadResult
+
+    /** 开启同步前先问一次目录能不能写，避免「开启成功、同步 404」。 */
+    suspend fun checkWritable(): Writability = Writability.UNKNOWN
 }

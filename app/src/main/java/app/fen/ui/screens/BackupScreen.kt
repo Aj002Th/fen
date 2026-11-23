@@ -231,6 +231,9 @@ private fun CloudConfigSheet(
                 onValueChange = { endpoint = it },
                 label = { Text("WebDAV 目录") },
                 placeholder = { Text("https://dav.example.com/fen") },
+                supportingText = {
+                    Text("填一个可写的子目录，不是网盘根目录。坚果云请填 …/dav/我的坚果云/")
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

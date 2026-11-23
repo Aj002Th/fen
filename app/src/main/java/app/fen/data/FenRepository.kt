@@ -147,11 +147,22 @@ class FenRepository(
     fun applySync(
         payload: SyncPayload,
         merge: (SyncPayload) -> SyncPayload,
-    ): SyncPayload = synchronized(writeLock) {
-        val merged = merge(db.syncSnapshot())
-        db.applySync(merged)
+    ): SyncPayload {
+        val merged = synchronized(writeLock) {
+            val result = merge(db.syncSnapshot())
+            db.applySync(result)
+            result
+        }
         refresh()
-        merged
+        return merged
+    }
+
+    /** 精确替换，不再和本机内容合并。用户明确选择「改用云端」时用。 */
+    fun replaceSync(payload: SyncPayload) {
+        synchronized(writeLock) {
+            db.applySync(payload)
+        }
+        refresh()
     }
 
     /** 打开同步时，给同步之前就存在的旧记录补上修改时间。 */

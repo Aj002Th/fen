@@ -26,6 +26,11 @@ class AndroidSyncRepository(
         return merged
     }
 
+    override fun replace(payload: SyncPayload) {
+        repository.replaceSync(payload)
+        prefs.apply(payload.settings)
+    }
+
     override fun stampLegacy(now: Long) {
         repository.stampLegacy(now)
     }

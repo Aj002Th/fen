@@ -13,8 +13,13 @@ import java.util.concurrent.atomic.AtomicLong
 
 interface SyncRepository {
     fun snapshot(): SyncPayload
+
     /** 落库并返回实际写入本机的快照（可能包含同步期间用户新记的账）。 */
     fun apply(payload: SyncPayload): SyncPayload
+
+    /** 精确替换成本机这份，不再合并。用于用户明确选择「改用云端」。 */
+    fun replace(payload: SyncPayload)
+
     fun stampLegacy(now: Long)
 }
 
@@ -73,6 +78,9 @@ class SyncEngine(
     /** 本轮开始时的写入次数。 */
     private var cycleMark = 0L
 
+    /** 本轮开始时是否要求强制确认；只有这一轮用上了才在成功时清掉标记。 */
+    private var cycleShrink = false
+
     fun onLocalChange() {
         localChanges.incrementAndGet()
         local.dirty = true
@@ -129,18 +137,32 @@ class SyncEngine(
                 key = SyncCrypto.deriveKey(syncPassword, salt, iterations)
             }
 
+            // 很多网盘的根目录只读（坚果云的 /dav/ 就是）。先问清楚，
+            // 否则会「开启成功、第一次同步 404」。
+            if (store.checkWritable() == Writability.READ_ONLY) {
+                return Result.failure(
+                    IllegalArgumentException(
+                        "这个 WebDAV 目录只能读，不能写。请选一个可写的子文件夹，" +
+                            "例如坚果云的「我的坚果云」"
+                    )
+                )
+            }
+
             local.saveConfig(config)
             keys.saveWebDavPassword(webDavPassword)
             keys.save(key)
             local.salt = salt
             local.iterations = iterations
             local.enabled = true
-            local.requireShrinkCheck = false
-            // 云端已经有账时，不要给本机旧记录盖「现在」：那会让旧设备压过
-            // 云端更晚的修改，并把已经删掉的账复活。留 0 让云端那份先赢。
+            // 不要清 requireShrinkCheck：用户可能刚恢复完旧备份再来开同步。
             if (existing == null) repo.stampLegacy(clock())
             _state.value = current(enabled = true, configured = true)
-            syncNow()
+            val first = syncNow()
+            if (first.error != null) {
+                return Result.failure(
+                    IllegalStateException("已开启，但第一次同步失败：${first.error}")
+                )
+            }
             Result.success(Unit)
         } catch (e: GeneralSecurityException) {
             Result.failure(IllegalArgumentException("同步密码不对"))
@@ -173,6 +195,7 @@ class SyncEngine(
     private suspend fun executeCycle(): CloudSyncState {
         _state.value = _state.value.copy(syncing = true, error = null)
         cycleMark = localChanges.get()
+        cycleShrink = local.requireShrinkCheck
         var result = _state.value
         try {
             result = runCycle()
@@ -230,6 +253,8 @@ class SyncEngine(
         if (payload.isEmpty() && !local.hasCompletedSync) {
             return current(lastMessage = "云端还没有账")
         }
+        // 有的服务器会忽略 If-None-Match，上传前再看一眼，别把另一台刚建的文件盖掉。
+        if (store.stat().exists) return fullCycle(store, key, salt, now)
         val uploaded = store.upload(encrypt(payload, key, salt, now), null, createOnly = true)
         return when (uploaded) {
             is UploadResult.Success -> success(payload, uploaded.etag)
@@ -293,7 +318,9 @@ class SyncEngine(
                     val remote = SyncCrypto.decrypt(text, key).payload
                     val merged = SyncMerge.merge(repo.snapshot(), remote, now).payload
                     val applied = repo.apply(merged)
-                    val retry = store.upload(encrypt(merged, key, salt, now), stat.etag)
+                    // 冲突后云端已经变了，必须用新的标记重试。
+                    val latest = store.stat()
+                    val retry = store.upload(encrypt(merged, key, salt, now), latest.etag)
                     if (retry is UploadResult.Success) {
                         return success(applied, retry.etag, merged)
                     }
@@ -307,8 +334,9 @@ class SyncEngine(
         val stat = store.stat()
         val text = store.download() ?: return current(lastMessage = "云端还没有账")
         val remote = SyncCrypto.decrypt(text, key).payload
-        val applied = repo.apply(remote)
-        return success(applied, stat.etag, remote)
+        // 用户选的是「改用云端」：精确替换，不再把本机内容合回去。
+        repo.replace(remote)
+        return success(remote, stat.etag)
     }
 
     private fun success(
@@ -316,8 +344,8 @@ class SyncEngine(
         etag: String?,
         uploaded: SyncPayload = applied,
     ): CloudSyncState {
-        local.saveBase(applied, etag)
-        local.requireShrinkCheck = false
+        local.saveBase(uploaded, etag)
+        if (cycleShrink) local.requireShrinkCheck = false
         local.lastSyncAt = clock()
         // 同步期间用户又记了账：这一笔还没上传，留着脏标记，马上再推一轮。
         val extraLocal = applied.copy(syncedAt = 0) != uploaded.copy(syncedAt = 0)
