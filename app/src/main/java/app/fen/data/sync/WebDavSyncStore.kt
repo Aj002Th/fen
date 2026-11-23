@@ -23,7 +23,8 @@ class WebDavSyncStore(
         require(base.startsWith("https://") || (config.allowInsecure && base.startsWith("http://"))) {
             "WebDAV 需要 HTTPS 地址"
         }
-        "$base/$fileName"
+        // 允许用户直接填完整文件地址；填目录时补上固定文件名。
+        if (base.endsWith(".json", ignoreCase = true)) base else "$base/$fileName"
     }
 
     override suspend fun stat(): RemoteStat = withContext(Dispatchers.IO) {
