@@ -152,22 +152,9 @@ class FenDb(
         if (oldVersion < 7) {
             db.execSQL("ALTER TABLE import_batch ADD COLUMN file_hash TEXT")
         }
-        if (oldVersion < 8) {
-            // 「未分类」成为真实分类；NULL / 已删除分类的流水一并归进去
-            for (type in TxType.entries) {
-                val id = ensureUncategorized(db, type)
-                db.execSQL(
-                    """
-                    UPDATE tx SET category_id = ?
-                    WHERE type = ? AND (category_id IS NULL OR category_id NOT IN (SELECT id FROM category))
-                    """.trimIndent(),
-                    arrayOf(id, type.name),
-                )
-            }
-        }
-        if (oldVersion < 9) {
-            addBuiltinCategories(db)
-        }
+        // 先把同步要用的列与墓碑表补齐。v5 会重建 category、v6 可能新建
+        // import_batch，所以这一步必须排在它们之后；v8/v9 的迁移会用到
+        // updated_at / updated_by，必须排在它们之前。
         if (oldVersion < 10) {
             addColumnIfMissing(db, "category", "updated_at", "INTEGER NOT NULL DEFAULT 0")
             addColumnIfMissing(db, "category", "updated_by", "TEXT NOT NULL DEFAULT ''")
@@ -186,6 +173,24 @@ class FenDb(
                 )
                 """.trimIndent()
             )
+        }
+        if (oldVersion < 8) {
+            // 「未分类」成为真实分类；NULL / 已删除分类的流水一并归进去
+            for (type in TxType.entries) {
+                val id = ensureUncategorized(db, type)
+                db.execSQL(
+                    """
+                    UPDATE tx SET category_id = ?
+                    WHERE type = ? AND (category_id IS NULL OR category_id NOT IN (SELECT id FROM category))
+                    """.trimIndent(),
+                    arrayOf(id, type.name),
+                )
+            }
+        }
+        if (oldVersion < 9) {
+            addBuiltinCategories(db)
+        }
+        if (oldVersion < 10) {
             migrateBuiltinCategoryIds(db)
         }
     }

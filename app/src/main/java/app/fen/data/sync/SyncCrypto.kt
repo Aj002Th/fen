@@ -77,6 +77,10 @@ object SyncCrypto {
         val root = parseEnvelope(fileJson)
         val format = root.optInt("format", 0)
         require(format in 1..CURRENT_FORMAT) { "同步文件格式 $format 需要更新的 Fen" }
+        val iterations = root.optInt("iterations", DEFAULT_ITERATIONS)
+        require(iterations in 1_000..2_000_000) { "同步文件参数异常" }
+        val salt = decode(root.optString("salt"))
+        require(salt.size in 16..64) { "同步文件参数异常" }
         return SyncFileMeta(
             format = format,
             schema = root.optInt("schema", 0),
@@ -84,8 +88,8 @@ object SyncCrypto {
             deviceId = root.optString("deviceId"),
             deviceName = root.optString("deviceName"),
             appVersion = root.optString("appVersion"),
-            salt = decode(root.optString("salt")),
-            iterations = root.optInt("iterations", DEFAULT_ITERATIONS),
+            salt = salt,
+            iterations = iterations,
         )
     }
 

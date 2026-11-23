@@ -15,7 +15,8 @@ data class RemoteStat(
 )
 
 sealed interface UploadResult {
-    data object Success : UploadResult
+    /** 上传成功，并带上服务器返回的新版本标记（没有则为 null）。 */
+    data class Success(val etag: String?) : UploadResult
     data object Conflict : UploadResult
 }
 
@@ -29,6 +30,13 @@ interface SyncStore {
     /** 没有文件时返回 null。 */
     suspend fun download(): String?
 
-    /** [ifMatch] 非空时要求云端标记仍是它；对不上返回 [UploadResult.Conflict]。 */
-    suspend fun upload(text: String, ifMatch: String?): UploadResult
+    /**
+     * [ifMatch] 非空时要求云端标记仍是它；对不上返回 [UploadResult.Conflict]。
+     * [createOnly] 为真时要求云端还没有文件（用于两台手机同时开启同步）。
+     */
+    suspend fun upload(
+        text: String,
+        ifMatch: String?,
+        createOnly: Boolean = false,
+    ): UploadResult
 }

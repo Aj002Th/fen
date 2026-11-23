@@ -130,6 +130,20 @@ class SyncMergeTest {
     }
 
     @Test
+    fun strictCheckBlocksWhenRestoreDropsMostEvenWithTombstones() {
+        val tombstones = (1..60).map {
+            SyncTombstone(SyncEntityType.TRANSACTION, "t$it", 30, "a")
+        }
+        val local = SyncPayload(
+            tombstones = tombstones,
+            transactions = (61..100).map { tx("t$it", at = 1) },
+        )
+        val remote = SyncPayload(transactions = (1..100).map { tx("t$it", at = 10) })
+        assertFalse(SyncMerge.shrink(local, remote).blocked)
+        assertTrue(SyncMerge.shrink(local, remote, countTombstones = true).blocked)
+    }
+
+    @Test
     fun settingsZeroTimestampsKeepLocal() {
         val local = SyncPayload(settings = listOf(SyncedSetting("themeMode", "2", 0, "")))
         val remote = SyncPayload(settings = listOf(SyncedSetting("themeMode", "0", 0, "")))

@@ -25,7 +25,12 @@ object SyncMerge {
 
     private const val TOMBSTONE_CONTENT = "\u0000tombstone"
 
-    fun merge(local: SyncPayload, remote: SyncPayload, now: Long): MergeOutcome {
+    fun merge(
+        local: SyncPayload,
+        remote: SyncPayload,
+        now: Long,
+        countTombstones: Boolean = false,
+    ): MergeOutcome {
         val localTombs = local.tombstones.groupBy { it.entity }
         val remoteTombs = remote.tombstones.groupBy { it.entity }
 
@@ -70,7 +75,7 @@ object SyncMerge {
             tombstones = (categoryTombs + transactionTombs + batchTombs)
                 .sortedWith(compareBy({ it.entity.name }, { it.id })),
         )
-        return MergeOutcome(merged, shrink(merged, remote))
+        return MergeOutcome(merged, shrink(merged, remote, countTombstones))
     }
 
     /**
@@ -79,14 +84,18 @@ object SyncMerge {
      * 有墓碑的删除是用户做的，不算「说不清」；但合并后一条流水都不剩、
      * 云端还有，仍然要问，避免误点清空把云端也清掉。
      */
-    fun shrink(uploaded: SyncPayload, reference: SyncPayload): ShrinkFinding {
+    fun shrink(
+        uploaded: SyncPayload,
+        reference: SyncPayload,
+        countTombstones: Boolean = false,
+    ): ShrinkFinding {
         val uploadedTx = uploaded.transactions.mapTo(HashSet()) { it.id }
         val uploadedTxTombs = uploaded.tombstones
             .filter { it.entity == SyncEntityType.TRANSACTION }
             .mapTo(HashSet()) { it.id }
         val removedTx = reference.transactions.count { it.id !in uploadedTx }
         val unexplainedTx = reference.transactions.count {
-            it.id !in uploadedTx && it.id !in uploadedTxTombs
+            it.id !in uploadedTx && (countTombstones || it.id !in uploadedTxTombs)
         }
         val maxTx = maxOf(uploaded.transactions.size, reference.transactions.size)
         val txBlocked = (uploaded.transactions.isEmpty() && reference.transactions.isNotEmpty()) ||
@@ -98,7 +107,7 @@ object SyncMerge {
             .mapTo(HashSet()) { it.id }
         val removedCategories = reference.categories.count { it.id !in uploadedCategories }
         val unexplainedCategories = reference.categories.count {
-            it.id !in uploadedCategories && it.id !in uploadedCategoryTombs
+            it.id !in uploadedCategories && (countTombstones || it.id !in uploadedCategoryTombs)
         }
         val maxCategories = maxOf(uploaded.categories.size, reference.categories.size)
         val categoryBlocked =

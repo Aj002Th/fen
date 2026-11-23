@@ -57,16 +57,21 @@ class WebDavSyncStore(
         }
     }
 
-    override suspend fun upload(text: String, ifMatch: String?): UploadResult =
+    override suspend fun upload(
+        text: String,
+        ifMatch: String?,
+        createOnly: Boolean,
+    ): UploadResult =
         withContext(Dispatchers.IO) {
             val connection = open("PUT")
             try {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 if (ifMatch != null) connection.setRequestProperty("If-Match", ifMatch)
+                if (createOnly) connection.setRequestProperty("If-None-Match", "*")
                 connection.outputStream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
                 when (val code = connection.responseCode) {
-                    in 200..299 -> UploadResult.Success
+                    in 200..299 -> UploadResult.Success(etagOf(connection))
                     HttpURLConnection.HTTP_PRECON_FAILED, HttpURLConnection.HTTP_CONFLICT ->
                         UploadResult.Conflict
                     else -> throw IOException("WebDAV 返回 $code")

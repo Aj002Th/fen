@@ -67,8 +67,7 @@ class SyncEngineTest {
         val repo = FakeRepo(SyncPayload(transactions = listOf(tx("t"))))
         val state = FakeState().apply {
             this.salt = this@SyncEngineTest.salt
-            lastEtag = "e1"
-            hasCompletedSync = true
+            saveBase(SyncPayload(), "e1")
             dirty = true
         }
         val store = FakeStore(file = "x", etag = "e1")
@@ -77,6 +76,22 @@ class SyncEngineTest {
         assertEquals(0, store.downloads)
         assertEquals(1, store.uploads)
         assertFalse(state.dirty)
+    }
+
+    @Test
+    fun missingBaseFallsBackToFullCycle() = runBlocking {
+        val repo = FakeRepo(SyncPayload(transactions = listOf(tx("local"))))
+        val state = FakeState().apply {
+            this.salt = this@SyncEngineTest.salt
+            lastEtag = "e1"
+            hasCompletedSync = true
+            dirty = true
+        }
+        val store = FakeStore(file = remoteFile(SyncPayload()), etag = "e1")
+        engine(repo, state, store, this).syncNow()
+
+        assertEquals(1, store.downloads)
+        assertEquals(1, store.uploads)
     }
 
     @Test
@@ -187,12 +202,32 @@ class SyncEngineTest {
         assertNull(repo.applied)
     }
 
+    @Test
+    fun forceUploadOnConflictMergesInsteadOfOverwritingRacer() = runBlocking {
+        val base = SyncPayload(transactions = (1..10).map { tx("t$it") })
+        val remote = SyncPayload(transactions = (1..10).map { tx("t$it") })
+        val repo = FakeRepo(SyncPayload())
+        val state = FakeState().apply {
+            this.salt = this@SyncEngineTest.salt
+            saveBase(base, "e1")
+            dirty = true
+        }
+        val store = FakeStore(file = remoteFile(remote), etag = "e1").apply {
+            conflictsLeft = 1
+        }
+        engine(repo, state, store, this).grant(SyncOverride.UPLOAD_LOCAL)
+
+        val uploaded = SyncCrypto.decrypt(store.file!!, key).payload
+        assertEquals(10, uploaded.transactions.size)
+    }
+
     private class FakeRepo(var payload: SyncPayload) : SyncRepository {
         var applied: SyncPayload? = null
         override fun snapshot(): SyncPayload = payload
-        override fun apply(payload: SyncPayload) {
+        override fun apply(payload: SyncPayload): SyncPayload {
             applied = payload
             this.payload = payload
+            return payload
         }
 
         override fun stampLegacy(now: Long) = Unit
@@ -209,6 +244,7 @@ class SyncEngineTest {
         override var lastSyncAt = 0L
         override var salt: ByteArray? = null
         override var iterations = 1000
+        override var requireShrinkCheck = false
         private var basePayload: SyncPayload? = null
 
         override fun base(): SyncPayload? = basePayload
@@ -256,8 +292,13 @@ class SyncEngineTest {
             return file
         }
 
-        override suspend fun upload(text: String, ifMatch: String?): UploadResult {
+        override suspend fun upload(
+            text: String,
+            ifMatch: String?,
+            createOnly: Boolean,
+        ): UploadResult {
             uploads++
+            if (createOnly && file != null) return UploadResult.Conflict
             if (conflictsLeft > 0) {
                 conflictsLeft--
                 etag = "etag-conflict-$uploads"
@@ -265,7 +306,7 @@ class SyncEngineTest {
             }
             file = text
             etag = "etag-$uploads"
-            return UploadResult.Success
+            return UploadResult.Success(etag)
         }
     }
 }

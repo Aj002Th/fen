@@ -557,6 +557,7 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 repository.restoreBackup(backup)
+                syncEngine.requireShrinkCheck()
                 _batches.value = repository.importBatches()
                 _importState.value = ImportUiState(
                     stage = ImportStage.DONE,

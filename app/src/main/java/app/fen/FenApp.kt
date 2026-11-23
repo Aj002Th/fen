@@ -48,8 +48,5 @@ class FenApp : Application() {
             appVersion = BuildConfig.VERSION_NAME,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         )
-        if (syncLocal.enabled) {
-            repository.stampLegacy(System.currentTimeMillis())
-        }
     }
 }
