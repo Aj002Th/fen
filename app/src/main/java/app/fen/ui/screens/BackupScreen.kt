@@ -31,7 +31,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +58,7 @@ import app.fen.data.sync.WebDavConfig
 import app.fen.ui.CloudProbe
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.DataRow
+import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.theme.Fen
@@ -232,30 +232,17 @@ fun BackupScreen(
     }
 
     if (showDisableConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDisableConfirm = false },
-            title = { Text("关闭云端同步？") },
-            text = {
-                Text(
-                    "关闭后本机账本仍然保留，但不再自动上传，云端那份也不会被删除。" +
-                        "下次开启需要重新输入同步密码。"
-                )
+        FenConfirmDialog(
+            icon = Icons.Outlined.CloudOff,
+            iconTint = Color(0xFFF2583E),
+            title = "关闭云端同步？",
+            message = "本机账本仍然保留，云端那份也不会被删除；但不再自动上传，下次开启需要重新输入同步密码。",
+            confirmText = "关闭同步",
+            onConfirm = {
+                showDisableConfirm = false
+                onDisableCloud()
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDisableConfirm = false
-                        onDisableCloud()
-                    }
-                ) {
-                    Text("关闭", color = ErrorColor)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDisableConfirm = false }) {
-                    Text("取消")
-                }
-            },
+            onDismiss = { showDisableConfirm = false },
         )
     }
 }
