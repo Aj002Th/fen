@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.util.concurrent.atomic.AtomicLong
 
@@ -76,6 +77,8 @@ class SyncEngine(
     val state: StateFlow<CloudSyncState> = _state.asStateFlow()
 
     private var debounceJob: Job? = null
+    private var retryJob: Job? = null
+    private var retryDelayMs = INITIAL_RETRY_MS
     private var pendingOverride: SyncOverride? = null
 
     /** 本地写入了多少次。用来判断这一轮同步期间用户有没有又记账。 */
@@ -116,6 +119,7 @@ class SyncEngine(
         local.clearBase()
         local.salt = null
         keys.clear()
+        retryJob?.cancel()
         _state.value = current()
     }
 
@@ -234,15 +238,37 @@ class SyncEngine(
         cycleMark = localChanges.get()
         cycleShrink = local.requireShrinkCheck
         var result = _state.value
+        var transient = false
         try {
             result = runCycle()
         } catch (e: GeneralSecurityException) {
             result = current(error = "同步密码不对。忘了密码的话，请换一个空目录重新开启同步")
+        } catch (e: IOException) {
+            transient = true
+            result = current(error = "网络连接失败，稍后会自动重试")
         } catch (e: Exception) {
             result = current(error = e.message ?: "同步失败")
         }
         _state.value = result.copy(syncing = false)
+        if (transient) {
+            scheduleRetry()
+        } else {
+            retryJob?.cancel()
+            if (result.error == null) retryDelayMs = INITIAL_RETRY_MS
+        }
         return _state.value
+    }
+
+    /** 网络类失败：应用还活着时按 30s → 1m → 2m → 5m 退避重试。 */
+    private fun scheduleRetry() {
+        if (!local.enabled) return
+        retryJob?.cancel()
+        val wait = retryDelayMs
+        retryDelayMs = (retryDelayMs * 2).coerceAtMost(MAX_RETRY_MS)
+        retryJob = scope.launch {
+            delay(wait)
+            if (local.enabled) syncNow()
+        }
     }
 
     private suspend fun runCycle(): CloudSyncState {
@@ -381,6 +407,8 @@ class SyncEngine(
         etag: String?,
         uploaded: SyncPayload = applied,
     ): CloudSyncState {
+        retryJob?.cancel()
+        retryDelayMs = INITIAL_RETRY_MS
         local.saveBase(uploaded, etag)
         if (cycleShrink) local.requireShrinkCheck = false
         local.lastSyncAt = clock()
@@ -442,6 +470,8 @@ class SyncEngine(
     private companion object {
         const val DEBOUNCE_MS = 5_000L
         const val RETRY_MS = 1_000L
+        const val INITIAL_RETRY_MS = 30_000L
+        const val MAX_RETRY_MS = 5 * 60_000L
         const val MAX_ATTEMPTS = 3
     }
 }
