@@ -104,17 +104,20 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
     fun setThemeMode(mode: Int) {
         syncedPrefs.setThemeMode(mode)
         _themeMode.value = mode
+        syncEngine.onLocalChange()
     }
 
     fun hideSuggestion(categoryId: String) {
         syncedPrefs.hideSuggestion(categoryId)
         _hiddenSuggestions.value = syncedPrefs.hiddenSuggestions()
+        syncEngine.onLocalChange()
     }
 
     /** 长按常用分类：降低它在推荐里的权重 */
     fun penalizeSuggestion(categoryId: String) {
         syncedPrefs.penalizeSuggestion(categoryId)
         _penalties.value = syncedPrefs.penalties()
+        syncEngine.onLocalChange()
     }
 
     fun addSearchHistory(query: String) {
@@ -223,6 +226,7 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
     private fun updateStatsBoard(config: StatsBoardConfig) {
         _statsBoardConfig.value = config
         syncedPrefs.saveStatsBoardConfig(config)
+        syncEngine.onLocalChange()
     }
 
     private fun loadStatsMode(): StatsMode =

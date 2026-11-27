@@ -31,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +91,7 @@ fun BackupScreen(
     ) { uri -> uri?.let(onExportBackup) }
 
     var showConfig by remember { mutableStateOf(false) }
+    var showDisableConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(cloudState.enabled, cloudState.connecting, cloudEnableError) {
         if (showConfig && cloudState.enabled && !cloudState.connecting && cloudEnableError == null) {
@@ -168,7 +170,7 @@ fun BackupScreen(
                                 subtitle = "本机账本保留，不再上传",
                                 icon = Icons.Outlined.CloudOff,
                                 tint = Color(0xFFF2583E),
-                                onClick = onDisableCloud,
+                                onClick = { showDisableConfirm = true },
                             )
                         }
                     }
@@ -225,6 +227,34 @@ fun BackupScreen(
                 showConfig = false
                 onResetCloudProbe()
                 onClearCloudError()
+            },
+        )
+    }
+
+    if (showDisableConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDisableConfirm = false },
+            title = { Text("关闭云端同步？") },
+            text = {
+                Text(
+                    "关闭后本机账本仍然保留，但不再自动上传，云端那份也不会被删除。" +
+                        "下次开启需要重新输入同步密码。"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDisableConfirm = false
+                        onDisableCloud()
+                    }
+                ) {
+                    Text("关闭", color = ErrorColor)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDisableConfirm = false }) {
+                    Text("取消")
+                }
             },
         )
     }
