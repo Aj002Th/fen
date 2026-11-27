@@ -253,6 +253,23 @@ class SyncEngineTest {
         assertTrue(state.requireShrinkCheck)
     }
 
+    @Test
+    fun uploadWithoutResponseEtagResolvesItSafely() = runBlocking {
+        val repo = FakeRepo(SyncPayload(transactions = listOf(tx("t"))))
+        val state = FakeState().apply {
+            this.salt = this@SyncEngineTest.salt
+            dirty = true
+        }
+        val store = FakeStore(file = null, etag = null).apply {
+            returnNoEtag = true
+        }
+        engine(repo, state, store, this).syncNow()
+
+        assertEquals(1, store.uploads)
+        assertEquals("etag-1", state.lastEtag)
+        assertFalse(state.dirty)
+    }
+
     private class FakeRepo(var payload: SyncPayload) : SyncRepository {
         var applied: SyncPayload? = null
         override fun snapshot(): SyncPayload = payload
@@ -321,6 +338,7 @@ class SyncEngineTest {
         var uploads = 0
         var downloads = 0
         var conflictsLeft = 0
+        var returnNoEtag = false
 
         override suspend fun stat(): RemoteStat = RemoteStat(file != null, etag)
 
@@ -343,7 +361,7 @@ class SyncEngineTest {
             }
             file = text
             etag = "etag-$uploads"
-            return UploadResult.Success(etag)
+            return UploadResult.Success(if (returnNoEtag) null else etag)
         }
     }
 }

@@ -298,7 +298,8 @@ class SyncEngine(
             val finding = SyncMerge.shrink(payload, base, local.requireShrinkCheck)
             if (finding.blocked) return blocked(finding)
             return when (val uploaded = store.upload(encrypt(payload, key, salt, now), stat.etag)) {
-                is UploadResult.Success -> success(payload, uploaded.etag)
+                is UploadResult.Success ->
+                    success(payload, resolveEtag(store, key, payload, uploaded.etag))
                 UploadResult.Conflict -> fullCycle(store, key, salt, now)
             }
         }
@@ -320,7 +321,8 @@ class SyncEngine(
         if (store.stat().exists) return fullCycle(store, key, salt, now)
         val uploaded = store.upload(encrypt(payload, key, salt, now), null, createOnly = true)
         return when (uploaded) {
-            is UploadResult.Success -> success(payload, uploaded.etag)
+            is UploadResult.Success ->
+                success(payload, resolveEtag(store, key, payload, uploaded.etag))
             // 另一台刚好先把文件建出来了：转完整流程，按它的盐和内容来。
             UploadResult.Conflict -> fullCycle(store, key, salt, now)
         }
@@ -355,7 +357,8 @@ class SyncEngine(
             val applied = repo.apply(outcome.payload)
             val uploaded = store.upload(encrypt(outcome.payload, key, salt, now), stat.etag)
             if (uploaded is UploadResult.Success) {
-                return success(applied, uploaded.etag, outcome.payload)
+                val etag = resolveEtag(store, key, outcome.payload, uploaded.etag)
+                return success(applied, etag, outcome.payload)
             }
         }
         return current(error = "云端一直在变，稍后再试")
@@ -375,7 +378,8 @@ class SyncEngine(
             val stat = store.stat()
             val payload = repo.snapshot()
             when (val uploaded = store.upload(encrypt(payload, key, salt, now), stat.etag)) {
-                is UploadResult.Success -> return success(payload, uploaded.etag)
+                is UploadResult.Success ->
+                    return success(payload, resolveEtag(store, key, payload, uploaded.etag))
                 UploadResult.Conflict -> {
                     val text = store.download() ?: return@repeat
                     val remote = SyncCrypto.decrypt(text, key).payload
@@ -385,7 +389,11 @@ class SyncEngine(
                     val latest = store.stat()
                     val retry = store.upload(encrypt(merged, key, salt, now), latest.etag)
                     if (retry is UploadResult.Success) {
-                        return success(applied, retry.etag, merged)
+                        return success(
+                            applied,
+                            resolveEtag(store, key, merged, retry.etag),
+                            merged,
+                        )
                     }
                 }
             }
@@ -400,6 +408,25 @@ class SyncEngine(
         // 用户选的是「改用云端」：精确替换，不再把本机内容合回去。
         repo.replace(remote)
         return success(remote, stat.etag)
+    }
+
+    private suspend fun resolveEtag(
+        store: SyncStore,
+        key: ByteArray,
+        uploaded: SyncPayload,
+        reported: String?,
+    ): String? {
+        if (reported != null) return reported
+        // 有的服务器（坚果云）PUT 不返回 ETag。回读一次确认云端就是我们刚传的那份，
+        // 再采用它的 ETag；否则留给下一轮合并，避免把别人的版本记成自己的。
+        return try {
+            val etag = store.stat().etag ?: return null
+            val text = store.download() ?: return null
+            val cloud = SyncCrypto.decrypt(text, key).payload
+            if (cloud.copy(syncedAt = 0) == uploaded.copy(syncedAt = 0)) etag else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun success(
