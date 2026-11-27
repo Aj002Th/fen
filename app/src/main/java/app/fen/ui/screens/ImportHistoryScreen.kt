@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.fen.data.ImportBatch
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.EmptyState
+import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.theme.Fen
 import java.time.Instant
 import java.time.ZoneId
@@ -115,21 +116,17 @@ fun ImportHistoryScreen(
     }
 
     pendingDelete?.let { batch ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("删除这次导入？") },
-            text = {
-                Text("会删除「${batch.label.ifBlank { "未命名导入" }}」里现存的 ${batch.remaining} 条流水。此操作不可撤销。")
+        FenConfirmDialog(
+            icon = Icons.Outlined.DeleteOutline,
+            iconTint = Fen.colors.expense,
+            title = "删除这次导入？",
+            message = "会删除「${batch.label.ifBlank { "未命名导入" }}」里现存的 ${batch.remaining} 条流水。此操作不可撤销。",
+            confirmText = "删除",
+            onConfirm = {
+                onDelete(batch.id)
+                pendingDelete = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDelete(batch.id)
-                    pendingDelete = null
-                }) { Text("删除", color = Fen.colors.expense) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
-            },
+            onDismiss = { pendingDelete = null },
         )
     }
 }

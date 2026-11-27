@@ -18,9 +18,11 @@ import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -46,6 +48,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.fen.BuildConfig
 import app.fen.ui.components.CircleAction
+import app.fen.ui.components.FenConfirmDialog
+import app.fen.ui.components.FenInfoDialog
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
@@ -294,64 +298,52 @@ fun SettingsScreen(
     }
 
     if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            title = {
-                Text(
-                    text = "Fen · 分",
-                    modifier = Modifier.clickable {
-                        aboutTaps += 1
-                        if (aboutTaps >= 10) {
-                            devUnlocked = true
-                            aboutTaps = 0
-                            showAbout = false
-                        }
-                    },
-                )
-            },
-            text = {
-                Text(
-                    "一个开源、克制的 Android 记账应用。\n" +
-                        "数据只保存在本机，没有账号、没有网络请求。\n\n" +
-                        "版本 ${BuildConfig.VERSION_NAME}"
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) { Text("好的") }
+        FenInfoDialog(
+            icon = Icons.Outlined.Info,
+            iconTint = Color(0xFF3E8BF2),
+            title = "Fen · 分",
+            message = "一个开源、克制的 Android 记账应用。\n" +
+                "数据默认只保存在本机，没有账号；开启云端同步后只连接你自己的 WebDAV。\n\n" +
+                "版本 ${BuildConfig.VERSION_NAME}",
+            onDismiss = { showAbout = false },
+            dismissText = "好的",
+            onTitleClick = {
+                aboutTaps += 1
+                if (aboutTaps >= 10) {
+                    devUnlocked = true
+                    aboutTaps = 0
+                    showAbout = false
+                }
             },
         )
     }
     if (showSeedConfirm) {
-        AlertDialog(
-            onDismissRequest = { showSeedConfirm = false },
-            title = { Text("生成示例数据？") },
-            text = { Text("会插入约 400 条最近 6 个月的记录，用于验收界面与统计。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onSeedDemo()
-                    showSeedConfirm = false
-                }) { Text("生成") }
+        FenConfirmDialog(
+            icon = Icons.Outlined.Science,
+            iconTint = Color(0xFF3E8BF2),
+            title = "生成示例数据？",
+            message = "会插入约 400 条最近 6 个月的记录，用于验收界面与统计。",
+            confirmText = "生成",
+            onConfirm = {
+                onSeedDemo()
+                showSeedConfirm = false
             },
-            dismissButton = {
-                TextButton(onClick = { showSeedConfirm = false }) { Text("取消") }
-            },
+            onDismiss = { showSeedConfirm = false },
         )
     }
 
     if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text("清空全部记录？") },
-            text = { Text("只删除流水，分类会保留。此操作不可恢复。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onClearData()
-                    showClearConfirm = false
-                }) { Text("清空", color = Fen.colors.expense) }
+        FenConfirmDialog(
+            icon = Icons.Outlined.DeleteSweep,
+            iconTint = Fen.colors.expense,
+            title = "清空全部记录？",
+            message = "只删除流水，分类会保留。此操作不可恢复。",
+            confirmText = "清空",
+            onConfirm = {
+                onClearData()
+                showClearConfirm = false
             },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
-            },
+            onDismiss = { showClearConfirm = false },
         )
     }
 }

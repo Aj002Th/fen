@@ -1,7 +1,10 @@
 package app.fen.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,8 +32,7 @@ import androidx.compose.ui.window.DialogProperties
 import app.fen.ui.theme.Fen
 
 /**
- * Fen 风格的确认框：白卡片、圆角、顶部彩色图标、黑色主按钮，取消是下方的轻按钮。
- * 不用 Material 默认弹窗的底部右侧文字按钮，和应用的卡片语言保持一致。
+ * Fen 风格的确认框：白卡片、28dp 圆角、顶部彩色图标、整宽主按钮，取消在下方。
  */
 @Composable
 fun FenConfirmDialog(
@@ -43,9 +45,94 @@ fun FenConfirmDialog(
     onDismiss: () -> Unit,
     dismissText: String = "取消",
 ) {
+    FenDialogFrame(
+        icon = icon,
+        iconTint = iconTint,
+        title = title,
+        message = message,
+        onDismiss = onDismiss,
+    ) {
+        Button(
+            onClick = onConfirm,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Fen.colors.ink,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text(confirmText, style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(6.dp))
+        TextButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+        ) {
+            Text(
+                dismissText,
+                style = MaterialTheme.typography.titleMedium,
+                color = Fen.colors.inkSoft,
+            )
+        }
+    }
+}
+
+/** 只有一条「知道了」的信息弹窗，和确认框同一套视觉。 */
+@Composable
+fun FenInfoDialog(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    message: String,
+    onDismiss: () -> Unit,
+    dismissText: String = "知道了",
+    onTitleClick: (() -> Unit)? = null,
+) {
+    FenDialogFrame(
+        icon = icon,
+        iconTint = iconTint,
+        title = title,
+        message = message,
+        onTitleClick = onTitleClick,
+        onDismiss = onDismiss,
+    ) {
+        Button(
+            onClick = onDismiss,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Fen.colors.ink,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text(dismissText, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun FenDialogFrame(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    message: String,
+    onDismiss: () -> Unit,
+    onTitleClick: (() -> Unit)? = null,
+    actions: @Composable ColumnScope.() -> Unit,
+) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false,
+        ),
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -59,7 +146,7 @@ fun FenConfirmDialog(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                androidx.compose.foundation.layout.Box(
+                Box(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
@@ -80,6 +167,11 @@ fun FenConfirmDialog(
                     style = MaterialTheme.typography.titleLarge,
                     color = Fen.colors.ink,
                     textAlign = TextAlign.Center,
+                    modifier = if (onTitleClick != null) {
+                        Modifier.clickable(onClick = onTitleClick)
+                    } else {
+                        Modifier
+                    },
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -90,32 +182,7 @@ fun FenConfirmDialog(
                 )
 
                 Spacer(Modifier.height(24.dp))
-                Button(
-                    onClick = onConfirm,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Fen.colors.ink,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                ) {
-                    Text(confirmText, style = MaterialTheme.typography.titleMedium)
-                }
-                Spacer(Modifier.height(6.dp))
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                ) {
-                    Text(
-                        dismissText,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Fen.colors.inkSoft,
-                    )
-                }
+                actions()
             }
         }
     }
