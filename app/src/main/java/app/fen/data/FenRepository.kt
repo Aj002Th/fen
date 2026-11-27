@@ -1,5 +1,6 @@
 package app.fen.data
 
+import app.fen.autobook.classify.AutoMapStore
 import app.fen.data.exchange.ImportPlan
 import app.fen.data.sync.SyncPayload
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import java.util.UUID
  */
 class FenRepository(
     private val db: FenDb,
+    private val autoMap: AutoMapStore,
     private val onLocalChange: () -> Unit = {},
 ) {
 
@@ -93,17 +95,20 @@ class FenRepository(
     }
 
     fun deleteCategory(id: String) = write {
+        autoMap.deleteForCategory(id)
         db.deleteCategory(id)
     }
 
     /** 转移流水并删除分类 */
     fun mergeCategory(fromId: String, intoId: String) = write {
         db.reassignCategory(fromId, intoId)
+        autoMap.updateCategory(fromId, intoId)
         db.deleteCategory(fromId)
     }
 
     /** 删除分类以及它名下的所有流水 */
     fun deleteCategoryWithTransactions(id: String) = write {
+        autoMap.deleteForCategory(id)
         db.deleteCategoryWithTransactions(id)
     }
 

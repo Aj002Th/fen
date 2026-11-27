@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
@@ -48,12 +49,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.fen.BuildConfig
 import app.fen.ui.components.CircleAction
+import app.fen.ui.components.DotBadge
 import app.fen.ui.components.FenConfirmDialog
-import app.fen.ui.components.FenInfoDialog
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.theme.Fen
+import app.fen.update.UpdateVersion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,17 +68,17 @@ fun SettingsScreen(
     onOpenImport: () -> Unit,
     onOpenExport: () -> Unit,
     onOpenBackup: () -> Unit,
+    devUnlocked: Boolean,
+    hasUpdate: Boolean,
+    onOpenAbout: () -> Unit,
+    onOpenImageImport: () -> Unit = {},
     showDebug: Boolean = false,
     onSeedDemo: () -> Unit = {},
     onClearData: () -> Unit = {},
 ) {
     var showThemeDialog by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
     var showSeedConfirm by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
-    // 开发选项默认隐藏：在「关于」弹窗里连点标题 10 次才出现；进程退出后重置
-    var devUnlocked by remember { mutableStateOf(false) }
-    var aboutTaps by remember { mutableStateOf(0) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -112,6 +114,14 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Category,
                         tint = Color(0xFFF2A93E),
                         onClick = onOpenCategories,
+                    )
+                    RowDivider(startInset = 64.dp)
+                    SettingItem(
+                        title = "图片导入",
+                        subtitle = "支持一次选择多张账单截图",
+                        icon = Icons.Outlined.PhotoLibrary,
+                        tint = Color(0xFF3E8BF2),
+                        onClick = onOpenImageImport,
                     )
                 }
             }
@@ -180,7 +190,7 @@ fun SettingsScreen(
             ) {
                 SettingItem(
                     title = "导出",
-                    subtitle = "CSV 表格与导入模板",
+                    subtitle = "按条件筛选后分享 CSV",
                     icon = Icons.Outlined.Upload,
                     tint = Color(0xFF3E8BF2),
                     onClick = onOpenExport,
@@ -213,13 +223,11 @@ fun SettingsScreen(
             ) {
                 SettingItem(
                     title = "Fen",
-                    subtitle = "版本 ${BuildConfig.VERSION_NAME} · " + if (BuildConfig.FEN_VARIANT == "prod") "开源" else "开发版",
+                    subtitle = "版本 ${UpdateVersion.normalize(BuildConfig.VERSION_NAME)}",
                     icon = Icons.Outlined.Info,
                     tint = Color(0xFFF2583E),
-                    onClick = {
-                        aboutTaps = 0
-                        showAbout = true
-                    },
+                    onClick = onOpenAbout,
+                    trailingDot = hasUpdate,
                 )
             }
         }
@@ -297,26 +305,6 @@ fun SettingsScreen(
         }
     }
 
-    if (showAbout) {
-        FenInfoDialog(
-            icon = Icons.Outlined.Info,
-            iconTint = Color(0xFF3E8BF2),
-            title = "Fen · 分",
-            message = "一个开源、克制的 Android 记账应用。\n" +
-                "数据默认只保存在本机，没有账号；开启云端同步后只连接你自己的 WebDAV。\n\n" +
-                "版本 ${BuildConfig.VERSION_NAME}",
-            onDismiss = { showAbout = false },
-            dismissText = "好的",
-            onTitleClick = {
-                aboutTaps += 1
-                if (aboutTaps >= 10) {
-                    devUnlocked = true
-                    aboutTaps = 0
-                    showAbout = false
-                }
-            },
-        )
-    }
     if (showSeedConfirm) {
         FenConfirmDialog(
             icon = Icons.Outlined.Science,
@@ -355,6 +343,7 @@ private fun SettingItem(
     icon: ImageVector,
     tint: Color,
     onClick: () -> Unit,
+    trailingDot: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -372,6 +361,10 @@ private fun SettingItem(
                 style = MaterialTheme.typography.bodyMedium,
                 color = Fen.colors.inkSoft,
             )
+        }
+        if (trailingDot) {
+            DotBadge()
+            Spacer(Modifier.size(8.dp))
         }
         Icon(
             Icons.Rounded.ChevronRight,

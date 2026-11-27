@@ -88,6 +88,17 @@ class FenDb(
         )
         db.execSQL("CREATE INDEX idx_tx_occurred ON tx(occurred_at)")
         db.execSQL("CREATE INDEX idx_tx_batch ON tx(import_batch)")
+        db.execSQL(
+            """
+            CREATE TABLE auto_map(
+                merchant_key TEXT NOT NULL,
+                type TEXT NOT NULL,
+                category_id TEXT NOT NULL,
+                updated_at INTEGER NOT NULL,
+                PRIMARY KEY(merchant_key, type)
+            )
+            """.trimIndent()
+        )
         seed(db)
     }
 
@@ -134,28 +145,15 @@ class FenDb(
             db.execSQL("DROP TABLE category")
             db.execSQL("ALTER TABLE category_new RENAME TO category")
         }
-        if (oldVersion < 6) {
-            db.execSQL("ALTER TABLE tx ADD COLUMN import_batch TEXT")
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS import_batch(
-                    id TEXT PRIMARY KEY,
-                    source TEXT NOT NULL,
-                    label TEXT NOT NULL DEFAULT '',
-                    created_at INTEGER NOT NULL,
-                    rows INTEGER NOT NULL
-                )
-                """.trimIndent()
-            )
-            db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_batch ON tx(import_batch)")
-        }
-        if (oldVersion < 7) {
-            db.execSQL("ALTER TABLE import_batch ADD COLUMN file_hash TEXT")
-        }
-        // 先把同步要用的列与墓碑表补齐。v5 会重建 category、v6 可能新建
-        // import_batch，所以这一步必须排在它们之后；v8/v9 的迁移会用到
-        // updated_at / updated_by，必须排在它们之前。
-        if (oldVersion < 10) {
+        // master 把 v6/v7 的导入批次迁移合并成幂等检查
+        ensureImportBatchSchema(db)
+        // 合并前的开发版把 v10 用作了同步表，没有 master 的 auto_map；
+        // 这里也做成幂等补齐，避免版本号撞车后图片导入缺表。
+        ensureAutoMapSchema(db)
+
+        // 同步从 v11 开始（master 的 v10 是 auto_map）。补列必须排在
+        // v8/v9 之前，因为那两段会写 updated_at / updated_by。
+        if (oldVersion < 11) {
             addColumnIfMissing(db, "category", "updated_at", "INTEGER NOT NULL DEFAULT 0")
             addColumnIfMissing(db, "category", "updated_by", "TEXT NOT NULL DEFAULT ''")
             addColumnIfMissing(db, "tx", "updated_at", "INTEGER NOT NULL DEFAULT 0")
@@ -191,15 +189,60 @@ class FenDb(
             addBuiltinCategories(db)
         }
         if (oldVersion < 10) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS auto_map(
+                    merchant_key TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    category_id TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL,
+                    PRIMARY KEY(merchant_key, type)
+                )
+                """.trimIndent()
+            )
+        }
+        if (oldVersion < 11) {
             migrateBuiltinCategoryIds(db)
         }
+    }
+
+    private fun ensureImportBatchSchema(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS import_batch(
+                id TEXT PRIMARY KEY,
+                source TEXT NOT NULL,
+                label TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                rows INTEGER NOT NULL,
+                file_hash TEXT
+            )
+            """.trimIndent()
+        )
+        addColumnIfMissing(db, "tx", "import_batch", "TEXT")
+        addColumnIfMissing(db, "import_batch", "file_hash", "TEXT")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tx_batch ON tx(import_batch)")
+    }
+
+    private fun ensureAutoMapSchema(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS auto_map(
+                merchant_key TEXT NOT NULL,
+                type TEXT NOT NULL,
+                category_id TEXT NOT NULL,
+                updated_at INTEGER NOT NULL,
+                PRIMARY KEY(merchant_key, type)
+            )
+            """.trimIndent()
+        )
     }
 
     private fun addColumnIfMissing(
         db: SQLiteDatabase,
         table: String,
         column: String,
-        definition: String,
+        type: String,
     ) {
         val exists = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
             var found = false
@@ -211,7 +254,7 @@ class FenDb(
             }
             found
         }
-        if (!exists) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+        if (!exists) db.execSQL("ALTER TABLE $table ADD COLUMN $column $type")
     }
 
     /** 补上 v9 新增的转账 / 退款。缺哪个补哪个，已有的不改。 */
@@ -437,6 +480,59 @@ class FenDb(
         readableDatabase.rawQuery("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM category", null).use {
             return if (it.moveToFirst()) it.getInt(0) else 0
         }
+    }
+
+    fun upsertAutoMap(merchantKey: String, type: String, categoryId: String) {
+        writableDatabase.insertWithOnConflict(
+            "auto_map",
+            null,
+            ContentValues().apply {
+                put("merchant_key", merchantKey)
+                put("type", type)
+                put("category_id", categoryId)
+                put("updated_at", System.currentTimeMillis())
+            },
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+    }
+
+    fun findAutoMap(merchantKey: String, type: String): String? =
+        readableDatabase.query(
+            "auto_map",
+            arrayOf("category_id"),
+            "merchant_key = ? AND type = ?",
+            arrayOf(merchantKey, type),
+            null, null, null,
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+
+    fun deleteAutoMapForCategory(categoryId: String) {
+        writableDatabase.delete("auto_map", "category_id = ?", arrayOf(categoryId))
+    }
+
+    fun updateAutoMapCategory(fromId: String, toId: String) {
+        writableDatabase.update(
+            "auto_map",
+            ContentValues().apply {
+                put("category_id", toId)
+                put("updated_at", System.currentTimeMillis())
+            },
+            "category_id = ?",
+            arrayOf(fromId),
+        )
+    }
+
+    fun allAutoMaps(): Map<String, String> {
+        val result = LinkedHashMap<String, String>()
+        readableDatabase.query(
+            "auto_map",
+            arrayOf("merchant_key", "type", "category_id"),
+            null, null, null, null, null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                result[c.getString(0) + "|" + c.getString(1)] = c.getString(2)
+            }
+        }
+        return result
     }
 
     /**
@@ -959,7 +1055,7 @@ class FenDb(
     }
 
     private companion object {
-        const val DB_VERSION = 10
+        const val DB_VERSION = 11
     }
 }
 
