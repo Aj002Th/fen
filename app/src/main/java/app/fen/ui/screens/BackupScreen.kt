@@ -25,10 +25,14 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.fen.data.sync.CloudSyncState
 import app.fen.data.sync.WebDavConfig
@@ -226,6 +231,20 @@ fun BackupScreen(
 }
 
 @Composable
+private fun PasswordVisibility(
+    visible: Boolean,
+    onToggle: () -> Unit,
+) {
+    IconButton(onClick = onToggle) {
+        Icon(
+            imageVector = if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+            contentDescription = if (visible) "隐藏密码" else "显示密码",
+            tint = Fen.colors.inkSoft,
+        )
+    }
+}
+
+@Composable
 private fun CloudConnectingRow() {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
@@ -265,6 +284,9 @@ private fun CloudConfigSheet(
     var syncPassword by rememberSaveable { mutableStateOf("") }
     var syncPasswordConfirm by rememberSaveable { mutableStateOf("") }
     var allowInsecure by rememberSaveable { mutableStateOf(false) }
+    var showWebDavPassword by rememberSaveable { mutableStateOf(false) }
+    var showSyncPassword by rememberSaveable { mutableStateOf(false) }
+    var showSyncConfirm by rememberSaveable { mutableStateOf(false) }
 
     fun edited() = onReset()
 
@@ -319,7 +341,17 @@ private fun CloudConfigSheet(
                 },
                 label = { Text("密码") },
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (showWebDavPassword) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+                trailingIcon = {
+                    PasswordVisibility(
+                        visible = showWebDavPassword,
+                        onToggle = { showWebDavPassword = !showWebDavPassword },
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(
@@ -362,7 +394,17 @@ private fun CloudConfigSheet(
                         label = { Text(if (probe.hasRemote) "原同步密码" else "同步密码") },
                         supportingText = { Text("换手机时要用它打开云端账本，丢了打不开") },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (showSyncPassword) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            PasswordVisibility(
+                                visible = showSyncPassword,
+                                onToggle = { showSyncPassword = !showSyncPassword },
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (!probe.hasRemote) {
@@ -380,7 +422,17 @@ private fun CloudConfigSheet(
                                 }
                             },
                             singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
+                            visualTransformation = if (showSyncConfirm) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            trailingIcon = {
+                                PasswordVisibility(
+                                    visible = showSyncConfirm,
+                                    onToggle = { showSyncConfirm = !showSyncConfirm },
+                                )
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
