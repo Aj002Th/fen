@@ -2,8 +2,15 @@ package app.fen.data
 
 import app.fen.data.exchange.UNCATEGORIZED_NAME
 
-/** 一个默认分类。新库种子和旧库升级共用，避免两处各写一份名字和图标。 */
+/**
+ * 一个默认分类。新库种子、旧库升级和云端同步共用，避免几处各写一份。
+ *
+ * id 是固定的：两台新手机上的「餐饮」必须是同一条，同步时才能按 id 合并。
+ * 升级已有数据库时，只给「类型和名字都还对得上、而且正好一条」的分类换 id，
+ * 改过名或有多条同名的保留原 id，避免把用户自建的同名分类并错。
+ */
 data class BuiltinCategory(
+    val id: String,
     val name: String,
     val type: TxType,
     val icon: String,
@@ -32,27 +39,44 @@ data class V9Plan(
 
 object BuiltinCategories {
 
+    const val UNCATEGORIZED = UNCATEGORIZED_NAME
+
     val expense: List<BuiltinCategory> = listOf(
-        BuiltinCategory("餐饮", TxType.EXPENSE, "food", 0xFFF2583E),
-        BuiltinCategory("购物", TxType.EXPENSE, "shopping", 0xFF3E8BF2),
-        BuiltinCategory("交通", TxType.EXPENSE, "transport", 0xFF17A467),
-        BuiltinCategory("娱乐", TxType.EXPENSE, "entertainment", 0xFFF2A93E),
-        BuiltinCategory("居住", TxType.EXPENSE, "housing", 0xFF8B6CF2),
-        BuiltinCategory("医疗", TxType.EXPENSE, "medical", 0xFFE05C9A),
-        BuiltinCategory("学习", TxType.EXPENSE, "study", 0xFF21B8C7),
-        BuiltinCategory("转账", TxType.EXPENSE, "saving", 0xFF5C6B8A),
+        BuiltinCategory("builtin:EXPENSE:food", "餐饮", TxType.EXPENSE, "food", 0xFFF2583E),
+        BuiltinCategory("builtin:EXPENSE:shopping", "购物", TxType.EXPENSE, "shopping", 0xFF3E8BF2),
+        BuiltinCategory("builtin:EXPENSE:transport", "交通", TxType.EXPENSE, "transport", 0xFF17A467),
+        BuiltinCategory("builtin:EXPENSE:entertainment", "娱乐", TxType.EXPENSE, "entertainment", 0xFFF2A93E),
+        BuiltinCategory("builtin:EXPENSE:housing", "居住", TxType.EXPENSE, "housing", 0xFF8B6CF2),
+        BuiltinCategory("builtin:EXPENSE:medical", "医疗", TxType.EXPENSE, "medical", 0xFFE05C9A),
+        BuiltinCategory("builtin:EXPENSE:study", "学习", TxType.EXPENSE, "study", 0xFF21B8C7),
+        BuiltinCategory("builtin:EXPENSE:transfer", "转账", TxType.EXPENSE, "saving", 0xFF5C6B8A),
     )
 
     val income: List<BuiltinCategory> = listOf(
-        BuiltinCategory("工资", TxType.INCOME, "salary", 0xFF17A467),
-        BuiltinCategory("奖金", TxType.INCOME, "bonus", 0xFF3E8BF2),
-        BuiltinCategory("理财", TxType.INCOME, "invest", 0xFF8B6CF2),
-        BuiltinCategory("转账", TxType.INCOME, "saving", 0xFF5C6B8A),
-        BuiltinCategory("退款", TxType.INCOME, "other_income", 0xFFE07A3E),
+        BuiltinCategory("builtin:INCOME:salary", "工资", TxType.INCOME, "salary", 0xFF17A467),
+        BuiltinCategory("builtin:INCOME:bonus", "奖金", TxType.INCOME, "bonus", 0xFF3E8BF2),
+        BuiltinCategory("builtin:INCOME:invest", "理财", TxType.INCOME, "invest", 0xFF8B6CF2),
+        BuiltinCategory("builtin:INCOME:transfer", "转账", TxType.INCOME, "saving", 0xFF5C6B8A),
+        BuiltinCategory("builtin:INCOME:refund", "退款", TxType.INCOME, "other_income", 0xFFE07A3E),
+    )
+
+    /** 「未分类」也是真实分类，有固定 id，手工记账时能直接选。 */
+    val uncategorized: List<BuiltinCategory> = listOf(
+        BuiltinCategory("builtin:EXPENSE:uncategorized", UNCATEGORIZED_NAME, TxType.EXPENSE, "other", 0xFF7C8794),
+        BuiltinCategory("builtin:INCOME:uncategorized", UNCATEGORIZED_NAME, TxType.INCOME, "other_income", 0xFF7C8794),
     )
 
     /** v9 才补上的三个。前面的七个支出、三个收入老库里已经有。 */
     val v9: List<BuiltinCategory> = listOf(expense.last(), income[3], income[4])
+
+    /** 新库种子：全部预置分类，含未分类。 */
+    fun all(): List<BuiltinCategory> = expense + income + uncategorized
+
+    /** 按类型和名字找固定 id；改过名或未知名字返回 null。 */
+    fun idFor(type: TxType, name: String): String? =
+        all().firstOrNull { it.type == type && it.name == name }?.id
+
+    fun uncategorizedId(type: TxType): String? = idFor(type, UNCATEGORIZED_NAME)
 }
 
 /**

@@ -18,11 +18,13 @@ import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import app.fen.BuildConfig
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.DotBadge
+import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
@@ -322,36 +325,32 @@ fun SettingsScreen(
     }
 
     if (showSeedConfirm) {
-        AlertDialog(
-            onDismissRequest = { showSeedConfirm = false },
-            title = { Text("生成示例数据？") },
-            text = { Text("会插入约 400 条最近 6 个月的记录，用于验收界面与统计。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onSeedDemo()
-                    showSeedConfirm = false
-                }) { Text("生成") }
+        FenConfirmDialog(
+            icon = Icons.Outlined.Science,
+            iconTint = Color(0xFF3E8BF2),
+            title = "生成示例数据？",
+            message = "会插入约 400 条最近 6 个月的记录，用于验收界面与统计。",
+            confirmText = "生成",
+            onConfirm = {
+                onSeedDemo()
+                showSeedConfirm = false
             },
-            dismissButton = {
-                TextButton(onClick = { showSeedConfirm = false }) { Text("取消") }
-            },
+            onDismiss = { showSeedConfirm = false },
         )
     }
 
     if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text("清空全部记录？") },
-            text = { Text("只删除流水，分类会保留。此操作不可恢复。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onClearData()
-                    showClearConfirm = false
-                }) { Text("清空", color = Fen.colors.expense) }
+        FenConfirmDialog(
+            icon = Icons.Outlined.DeleteSweep,
+            iconTint = Fen.colors.expense,
+            title = "清空全部记录？",
+            message = "只删除流水，分类会保留。此操作不可恢复。",
+            confirmText = "清空",
+            onConfirm = {
+                onClearData()
+                showClearConfirm = false
             },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
-            },
+            onDismiss = { showClearConfirm = false },
         )
     }
 }

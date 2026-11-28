@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import app.fen.R
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.DotBadge
+import app.fen.ui.components.FenInfoDialog
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.ImageBadge
 import app.fen.ui.components.RowDivider
@@ -208,7 +209,7 @@ fun AboutScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "数据只保存在本机，唯一的联网是检查更新。",
+                    text = "数据默认只保存在本机；联网只用于检查更新和你开启的云端同步。",
                     style = MaterialTheme.typography.bodySmall,
                     color = Fen.colors.inkSoft,
                 )
@@ -217,20 +218,17 @@ fun AboutScreen(
     }
 
     if (showPrivacy) {
-        AlertDialog(
-            onDismissRequest = { showPrivacy = false },
-            title = { Text("隐私说明") },
-            text = {
-                Text(
-                    "数据只保存在本机，没有账号。\n" +
-                        "唯一的联网是检查更新：启动时最多每小时一次，" +
-                        "或你点击检查更新时访问 GitHub 获取版本信息，不上传任何数据。\n" +
-                        "本地 MCP 只在你开启时，通过同一 WiFi 提供访问。"
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showPrivacy = false }) { Text("好的") }
-            },
+        FenInfoDialog(
+            icon = Icons.Outlined.Lock,
+            iconTint = Color(0xFF3E8BF2),
+            title = "隐私说明",
+            message = "数据默认只保存在本机，没有账号。\n" +
+                "联网只有两件事：检查更新（启动时最多每小时一次，或你点击检查更新时访问 GitHub 获取版本信息）；" +
+                "以及你主动开启云端同步后，连接你填写的 WebDAV。\n" +
+                "本地 MCP 只在你开启时，通过同一 WiFi 提供访问。\n" +
+                "云端文件在上传前加密，同步密码与网盘密码只留在本机。",
+            onDismiss = { showPrivacy = false },
+            dismissText = "好的",
         )
     }
 }

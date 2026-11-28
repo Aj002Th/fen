@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -39,12 +40,13 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Forest
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.ManageHistory
 import androidx.compose.material.icons.outlined.Park
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material.icons.outlined.Water
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Check
@@ -87,6 +89,8 @@ import app.fen.data.exchange.UNCATEGORIZED_NAME
 import app.fen.ui.ImportStage
 import app.fen.ui.ImportUiState
 import app.fen.ui.components.CircleAction
+import app.fen.ui.components.FenConfirmDialog
+import app.fen.ui.components.FenInfoDialog
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.components.Segmented
@@ -167,7 +171,7 @@ fun ImportScreen(
             )
             if (!state.source.isBackup) {
                 CircleAction(
-                    icon = Icons.Outlined.HelpOutline,
+                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
                     contentDescription = "导入说明",
                     onClick = { showHelp = true },
                     tint = Fen.colors.inkSoft,
@@ -235,20 +239,14 @@ fun ImportScreen(
     }
 
     if (showHelp) {
-        AlertDialog(
-            onDismissRequest = { showHelp = false },
-            title = { Text("导入说明") },
-            text = {
-                Text(
-                    "自动识别：按表头判断格式，大多数情况够用。\n\n" +
-                        "通用表格：只依赖表头（日期、金额、分类或类型），不要求列顺序。\n\n" +
-                        "来源只是提示；选错也可以在预览页返回重选。",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showHelp = false }) { Text("知道了") }
-            },
+        FenInfoDialog(
+            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+            iconTint = Color(0xFF3E8BF2),
+            title = "导入说明",
+            message = "自动识别：按表头判断格式，大多数情况够用。\n\n" +
+                "通用表格：只依赖表头（日期、金额、分类或类型），不要求列顺序。\n\n" +
+                "来源只是提示；选错也可以在预览页返回重选。",
+            onDismiss = { showHelp = false },
         )
     }
 
@@ -276,36 +274,32 @@ fun ImportScreen(
     }
 
     if (confirmRestore) {
-        AlertDialog(
-            onDismissRequest = { confirmRestore = false },
-            title = { Text("恢复这个备份？") },
-            text = { Text("会先清空当前所有分类和流水，再写回备份内容。此操作不可撤销。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmRestore = false
-                    onRestore()
-                }) { Text("恢复", color = Fen.colors.expense) }
+        FenConfirmDialog(
+            icon = Icons.Outlined.Restore,
+            iconTint = Color(0xFF8B6CF2),
+            title = "恢复这个备份？",
+            message = "会先清空当前所有分类和流水，再写回备份内容。此操作不可撤销。",
+            confirmText = "恢复",
+            onConfirm = {
+                confirmRestore = false
+                onRestore()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmRestore = false }) { Text("取消") }
-            },
+            onDismiss = { confirmRestore = false },
         )
     }
 
     if (confirmUndo) {
-        AlertDialog(
-            onDismissRequest = { confirmUndo = false },
-            title = { Text("撤销这次导入？") },
-            text = { Text("会删除这次导入写入的全部流水（包括后来改过金额或分类的）。导入时新建的分类会保留。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmUndo = false
-                    onUndo()
-                }) { Text("撤销", color = Fen.colors.expense) }
+        FenConfirmDialog(
+            icon = Icons.Outlined.Undo,
+            iconTint = Fen.colors.expense,
+            title = "撤销这次导入？",
+            message = "会删除这次导入写入的全部流水（包括后来改过金额或分类的）。导入时新建的分类会保留。",
+            confirmText = "撤销",
+            onConfirm = {
+                confirmUndo = false
+                onUndo()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmUndo = false }) { Text("取消") }
-            },
+            onDismiss = { confirmUndo = false },
         )
     }
 }
@@ -977,6 +971,10 @@ private fun MappingDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = Fen.colors.surface,
+        titleContentColor = Fen.colors.ink,
+        textContentColor = Fen.colors.inkSoft,
         title = { Text("「${mapping.source}」归到哪一类？") },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {

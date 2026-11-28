@@ -21,6 +21,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
@@ -49,6 +50,7 @@ import app.fen.data.totals
 import app.fen.ui.components.AmountText
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.EmptyState
+import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.MonthBar
 import app.fen.ui.components.PageHeader
@@ -213,19 +215,17 @@ fun BillsScreen(
     }
 
     pendingDelete?.let { tx ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("删除这笔记录？") },
-            text = { Text("删除后无法恢复。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDelete(tx)
-                    pendingDelete = null
-                }) { Text("删除", color = Fen.colors.expense) }
+        FenConfirmDialog(
+            icon = Icons.Outlined.Delete,
+            iconTint = Fen.colors.expense,
+            title = "删除这笔记录？",
+            message = "删除后无法恢复。",
+            confirmText = "删除",
+            onConfirm = {
+                onDelete(tx)
+                pendingDelete = null
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
-            },
+            onDismiss = { pendingDelete = null },
         )
     }
 }

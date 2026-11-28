@@ -15,6 +15,9 @@ import app.fen.data.StatsMode
 import app.fen.data.StatsSection
 import app.fen.data.Tx
 import app.fen.data.TxType
+import app.fen.data.sync.CloudSyncState
+import app.fen.data.sync.SyncOverride
+import app.fen.data.sync.WebDavConfig
 import app.fen.data.exchange.CsvShare
 import app.fen.data.exchange.ExportFilter
 import app.fen.data.exchange.FenCsv
@@ -42,27 +45,38 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.UUID
 
+/** 开启前检查目录的界面状态。 */
+sealed interface CloudProbe {
+    data object Idle : CloudProbe
+    data object Checking : CloudProbe
+    data class Ready(val hasRemote: Boolean) : CloudProbe
+    data class Failed(val message: String) : CloudProbe
+}
+
 class FenViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val STATS_RANGE_FRESH_MS = 3 * 60 * 1000L
     }
 
-    private val repository = (app as FenApp).repository
-    private val prefs = (app as FenApp).prefs
-    private val autoMap = (app as FenApp).autoMap
+    private val fenApp = app as FenApp
+    private val repository = fenApp.repository
+    private val prefs = fenApp.prefs
+    private val syncedPrefs = fenApp.syncedPrefs
+    private val syncEngine = fenApp.syncEngine
+    private val autoMap = fenApp.autoMap
     val snapshot: StateFlow<Snapshot> = repository.snapshot
 
     private val _month = MutableStateFlow(YearMonth.now())
     val month: StateFlow<YearMonth> = _month.asStateFlow()
 
-    private val _themeMode = MutableStateFlow(prefs.themeMode)
+    private val _themeMode = MutableStateFlow(syncedPrefs.themeMode())
     val themeMode: StateFlow<Int> = _themeMode.asStateFlow()
 
-    private val _hiddenSuggestions = MutableStateFlow(prefs.hiddenSuggestions)
+    private val _hiddenSuggestions = MutableStateFlow(syncedPrefs.hiddenSuggestions())
     val hiddenSuggestions: StateFlow<Set<String>> = _hiddenSuggestions.asStateFlow()
 
-    private val _penalties = MutableStateFlow(prefs.suggestionPenalties)
+    private val _penalties = MutableStateFlow(syncedPrefs.penalties())
     val suggestionPenalties: StateFlow<Map<String, Int>> = _penalties.asStateFlow()
 
     private val _searchHistory = MutableStateFlow(prefs.searchHistory)
@@ -80,7 +94,7 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
     private val _statsCategoryType = MutableStateFlow(loadStatsCategoryType())
     val statsCategoryType: StateFlow<TxType> = _statsCategoryType.asStateFlow()
 
-    private val _statsBoardConfig = MutableStateFlow(prefs.statsBoardConfig())
+    private val _statsBoardConfig = MutableStateFlow(syncedPrefs.statsBoardConfig())
     val statsBoardConfig: StateFlow<StatsBoardConfig> = _statsBoardConfig.asStateFlow()
 
     fun shiftMonth(months: Long) {
@@ -92,20 +106,22 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setThemeMode(mode: Int) {
-        prefs.themeMode = mode
+        syncedPrefs.setThemeMode(mode)
         _themeMode.value = mode
+        syncEngine.onLocalChange()
     }
 
     fun hideSuggestion(categoryId: String) {
-        prefs.hiddenSuggestions = prefs.hiddenSuggestions + categoryId
-        _hiddenSuggestions.value = prefs.hiddenSuggestions
+        syncedPrefs.hideSuggestion(categoryId)
+        _hiddenSuggestions.value = syncedPrefs.hiddenSuggestions()
+        syncEngine.onLocalChange()
     }
 
     /** 长按常用分类：降低它在推荐里的权重 */
     fun penalizeSuggestion(categoryId: String) {
-        val current = prefs.suggestionPenalties
-        prefs.suggestionPenalties = current + (categoryId to ((current[categoryId] ?: 0) + 1))
-        _penalties.value = prefs.suggestionPenalties
+        syncedPrefs.penalizeSuggestion(categoryId)
+        _penalties.value = syncedPrefs.penalties()
+        syncEngine.onLocalChange()
     }
 
     fun addSearchHistory(query: String) {
@@ -213,7 +229,8 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun updateStatsBoard(config: StatsBoardConfig) {
         _statsBoardConfig.value = config
-        prefs.saveStatsBoardConfig(config)
+        syncedPrefs.saveStatsBoardConfig(config)
+        syncEngine.onLocalChange()
     }
 
     private fun loadStatsMode(): StatsMode =
@@ -308,6 +325,84 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearTransactions() {
         repository.clearTransactions()
+    }
+
+    /* ------------------------------ 云端同步 ------------------------------ */
+
+    val cloudSync: StateFlow<CloudSyncState> = syncEngine.state
+
+    private val _cloudProbe = MutableStateFlow<CloudProbe>(CloudProbe.Idle)
+    val cloudProbe: StateFlow<CloudProbe> = _cloudProbe.asStateFlow()
+
+    private val _cloudEnableError = MutableStateFlow<String?>(null)
+    val cloudEnableError: StateFlow<String?> = _cloudEnableError.asStateFlow()
+
+    /** 先检查目录，再决定要不要让用户确认新密码。 */
+    fun checkCloud(config: WebDavConfig, webDavPassword: String) {
+        _cloudEnableError.value = null
+        _cloudProbe.value = CloudProbe.Checking
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = syncEngine.probe(config, webDavPassword)
+            _cloudProbe.value = result.fold(
+                onSuccess = { CloudProbe.Ready(it.hasRemote) },
+                onFailure = { CloudProbe.Failed(it.message ?: "检查失败") },
+            )
+        }
+    }
+
+    fun resetCloudProbe() {
+        _cloudProbe.value = CloudProbe.Idle
+    }
+
+    fun clearCloudError() {
+        _cloudEnableError.value = null
+    }
+
+    fun enableCloudSync(config: WebDavConfig, webDavPassword: String, syncPassword: String) {
+        _cloudEnableError.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = syncEngine.enable(config, webDavPassword, syncPassword.toCharArray())
+            result.exceptionOrNull()?.let { error ->
+                _cloudEnableError.value = error.message ?: "开启失败"
+            }
+            reloadSyncedSettings()
+        }
+    }
+
+    fun disableCloudSync() {
+        syncEngine.disable()
+        _cloudProbe.value = CloudProbe.Idle
+        _cloudEnableError.value = null
+        reloadSyncedSettings()
+    }
+
+    fun syncCloudNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            syncEngine.syncNow()
+            reloadSyncedSettings()
+        }
+    }
+
+    fun forceUploadLocal() {
+        viewModelScope.launch(Dispatchers.IO) {
+            syncEngine.grant(SyncOverride.UPLOAD_LOCAL)
+            reloadSyncedSettings()
+        }
+    }
+
+    fun useRemoteCopy() {
+        viewModelScope.launch(Dispatchers.IO) {
+            syncEngine.grant(SyncOverride.USE_REMOTE)
+            reloadSyncedSettings()
+        }
+    }
+
+    /** 同步把设置写回本机后，把界面上的状态重新读一遍。 */
+    fun reloadSyncedSettings() {
+        _themeMode.value = syncedPrefs.themeMode()
+        _hiddenSuggestions.value = syncedPrefs.hiddenSuggestions()
+        _penalties.value = syncedPrefs.penalties()
+        _statsBoardConfig.value = syncedPrefs.statsBoardConfig()
     }
 
     /* ------------------------------- 导入 / 导出 ------------------------------- */
@@ -543,6 +638,7 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 repository.restoreBackup(backup)
+                syncEngine.requireShrinkCheck()
                 _batches.value = repository.importBatches()
                 _importState.value = ImportUiState(
                     stage = ImportStage.DONE,

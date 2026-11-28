@@ -60,6 +60,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!isChangingConfigurations) {
+            (application as FenApp).syncEngine.onForeground()
+        }
+    }
+
     /**
      * 仅 debug 构建生效，用于注入验收数据：
      * adb shell am start -a android.intent.action.VIEW -d "fen://debug/seed?count=400"

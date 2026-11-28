@@ -16,6 +16,7 @@ import app.fen.data.ledger.UpdateEntry
 import app.fen.data.ledger.WriteFailure
 import app.fen.data.ledger.toLedgerJson
 import app.fen.data.ledger.txFromLedgerJson
+import app.fen.data.sync.SyncPayload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,10 +28,14 @@ import java.util.UUID
  *
  * MCP 的写入、撤销前像和幂等结果都在 fen.db 的同一个事务里提交，
  * 由 [writeLock] 和 UI 写入串行化。
+ *
+ * 所有本机写入与「应用同步结果」共用这把锁；同步落库时会整表替换，
+ * 用户在合并期间刚记的一笔不能被抹掉。
  */
 class FenRepository(
     private val db: FenDb,
     private val autoMap: AutoMapStore,
+    private val onLocalChange: () -> Unit = {},
 ) : LedgerReader, LedgerWriter {
 
     private val writeLock = Any()
@@ -47,6 +52,12 @@ class FenRepository(
         categories = db.categories(),
         transactions = db.transactions(),
     )
+
+    /** 本地写成功之后：通知同步有改动，再刷新界面状态。 */
+    private fun afterWrite() {
+        onLocalChange()
+        refresh()
+    }
 
     fun addTransaction(
         type: TxType,
@@ -66,21 +77,21 @@ class FenRepository(
                     occurredAt = occurredAt,
                 )
             )
-            refresh()
+            afterWrite()
         }
     }
 
     fun updateTransaction(tx: Tx) {
         synchronized(writeLock) {
             db.updateTx(tx)
-            refresh()
+            afterWrite()
         }
     }
 
     fun deleteTransaction(id: String) {
         synchronized(writeLock) {
             db.deleteTx(id)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -96,14 +107,14 @@ class FenRepository(
                     sortOrder = db.nextCategoryOrder(),
                 )
             )
-            refresh()
+            afterWrite()
         }
     }
 
     fun updateCategory(category: Category) {
         synchronized(writeLock) {
             db.updateCategory(category)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -111,7 +122,7 @@ class FenRepository(
     fun reorderCategories(type: TxType, orderedIds: List<String>) {
         synchronized(writeLock) {
             db.reorderCategories(type, orderedIds)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -119,7 +130,7 @@ class FenRepository(
         synchronized(writeLock) {
             autoMap.deleteForCategory(id)
             db.deleteCategory(id)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -129,7 +140,7 @@ class FenRepository(
             db.reassignCategory(fromId, intoId)
             autoMap.updateCategory(fromId, intoId)
             db.deleteCategory(fromId)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -138,7 +149,7 @@ class FenRepository(
         synchronized(writeLock) {
             autoMap.deleteForCategory(id)
             db.deleteCategoryWithTransactions(id)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -151,7 +162,7 @@ class FenRepository(
         if (plan.transactions.isEmpty()) return
         synchronized(writeLock) {
             db.insertImport(plan.newCategories, plan.transactions, batch)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -159,7 +170,7 @@ class FenRepository(
     fun restoreBackup(backup: FenBackup) {
         synchronized(writeLock) {
             db.replaceAll(backup.categories, backup.transactions)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -173,7 +184,7 @@ class FenRepository(
     fun deleteImportBatch(id: String) {
         synchronized(writeLock) {
             db.deleteImportBatch(id)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -183,7 +194,7 @@ class FenRepository(
     fun seedDemoData(count: Int = 400, daysBack: Int = 180) {
         synchronized(writeLock) {
             db.seedDemoData(count, daysBack)
-            refresh()
+            afterWrite()
         }
     }
 
@@ -191,7 +202,7 @@ class FenRepository(
     fun clearTransactions() {
         synchronized(writeLock) {
             db.clearTransactions()
-            refresh()
+            afterWrite()
         }
     }
 
@@ -217,7 +228,7 @@ class FenRepository(
         } finally {
             database.endTransaction()
         }
-        refresh()
+        afterWrite()
         CommitResult(commit.items.map { it.id })
     }
 
@@ -259,7 +270,7 @@ class FenRepository(
         } finally {
             database.endTransaction()
         }
-        refresh()
+        afterWrite()
         CommitResult(commit.items.map { it.after.id })
     }
 
@@ -287,7 +298,7 @@ class FenRepository(
         } finally {
             database.endTransaction()
         }
-        refresh()
+        afterWrite()
         CommitResult(commit.before.map { it.id })
     }
 
@@ -323,7 +334,7 @@ class FenRepository(
         } finally {
             database.endTransaction()
         }
-        if (result is UndoResult.Ok) refresh()
+        if (result is UndoResult.Ok) afterWrite()
         return result
     }
 
@@ -351,6 +362,41 @@ class FenRepository(
                 throw WriteFailure.Validation("Category type does not match transaction type")
             }
         }
+    }
+
+    /* ------------------------------ 云端同步 ------------------------------ */
+
+    fun syncSnapshot(): SyncPayload = db.syncSnapshot()
+
+    /**
+     * 应用合并结果。锁内重新读一次本机账本并交给 [merge] 再合一次，
+     * 保证「合并期间用户刚记的那一笔」不会被整表替换抹掉。
+     * 这不是本地新改动，不触发同步脏标记。
+     */
+    fun applySync(
+        payload: SyncPayload,
+        merge: (SyncPayload) -> SyncPayload,
+    ): SyncPayload {
+        val merged = synchronized(writeLock) {
+            val result = merge(db.syncSnapshot())
+            db.applySync(result)
+            result
+        }
+        refresh()
+        return merged
+    }
+
+    /** 精确替换，不再和本机内容合并。用户明确选择「改用云端」时用。 */
+    fun replaceSync(payload: SyncPayload) {
+        synchronized(writeLock) {
+            db.applySync(payload)
+        }
+        refresh()
+    }
+
+    /** 打开同步时，给同步之前就存在的旧记录补上修改时间。 */
+    fun stampLegacy(at: Long) = synchronized(writeLock) {
+        db.stampLegacyRecords(at)
     }
 
     private companion object {

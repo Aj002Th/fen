@@ -2,6 +2,7 @@ package app.fen.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BuiltinCategoriesTest {
@@ -113,6 +114,28 @@ class BuiltinCategoriesTest {
             plan.inserts.map { (category, order) -> category.name to category.type to order },
         )
         assertEquals(emptyList<SortUpdate>(), plan.sortUpdates)
+    }
+
+    @Test
+    fun `builtin ids are stable and unique`() {
+        assertEquals("builtin:EXPENSE:food", BuiltinCategories.idFor(TxType.EXPENSE, "餐饮"))
+        assertEquals("builtin:INCOME:salary", BuiltinCategories.idFor(TxType.INCOME, "工资"))
+        assertEquals("builtin:EXPENSE:transfer", BuiltinCategories.idFor(TxType.EXPENSE, "转账"))
+        assertEquals("builtin:INCOME:transfer", BuiltinCategories.idFor(TxType.INCOME, "转账"))
+        assertEquals("builtin:INCOME:refund", BuiltinCategories.idFor(TxType.INCOME, "退款"))
+        assertEquals("builtin:EXPENSE:uncategorized", BuiltinCategories.idFor(TxType.EXPENSE, "未分类"))
+        assertEquals("builtin:INCOME:uncategorized", BuiltinCategories.idFor(TxType.INCOME, "未分类"))
+        assertEquals(
+            BuiltinCategories.all().size,
+            BuiltinCategories.all().map { it.id }.toSet().size,
+        )
+    }
+
+    @Test
+    fun `renamed and cross type names have no builtin id`() {
+        assertNull(BuiltinCategories.idFor(TxType.EXPENSE, "吃饭"))
+        assertNull(BuiltinCategories.idFor(TxType.EXPENSE, "工资"))
+        assertNull(BuiltinCategories.idFor(TxType.INCOME, "餐饮"))
     }
 
     private fun slot(name: String, type: TxType, sortOrder: Int) =

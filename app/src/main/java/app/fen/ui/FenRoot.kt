@@ -192,6 +192,9 @@ private fun FenContent(
     val importState by viewModel.importState.collectAsStateWithLifecycle()
     val batches by viewModel.importBatches.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val cloudSync by viewModel.cloudSync.collectAsStateWithLifecycle()
+    val cloudProbe by viewModel.cloudProbe.collectAsStateWithLifecycle()
+    val cloudEnableError by viewModel.cloudEnableError.collectAsStateWithLifecycle()
     val updateViewModel: UpdateViewModel = viewModel()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -350,6 +353,10 @@ private fun FenContent(
             Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             viewModel.clearMessage()
         }
+    }
+
+    LaunchedEffect(cloudSync.lastSyncAt) {
+        if (cloudSync.lastSyncAt > 0L) viewModel.reloadSyncedSettings()
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -534,6 +541,17 @@ private fun FenContent(
                                 viewModel.startBackupRestore()
                                 navController.navigate("import")
                             },
+                            cloudState = cloudSync,
+                            cloudProbe = cloudProbe,
+                            cloudEnableError = cloudEnableError,
+                            onCheckCloud = viewModel::checkCloud,
+                            onResetCloudProbe = viewModel::resetCloudProbe,
+                            onClearCloudError = viewModel::clearCloudError,
+                            onEnableCloud = viewModel::enableCloudSync,
+                            onDisableCloud = viewModel::disableCloudSync,
+                            onSyncNow = viewModel::syncCloudNow,
+                            onForceUpload = viewModel::forceUploadLocal,
+                            onUseRemote = viewModel::useRemoteCopy,
                         )
                     }
                 }

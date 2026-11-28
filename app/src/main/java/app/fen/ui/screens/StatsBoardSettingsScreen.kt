@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ import androidx.compose.ui.zIndex
 import app.fen.data.StatsBoardConfig
 import app.fen.data.StatsSection
 import app.fen.ui.components.CircleAction
+import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.theme.Fen
@@ -227,19 +229,17 @@ fun StatsBoardSettingsScreen(
     }
 
     if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            title = { Text("恢复默认看板？") },
-            text = { Text("会恢复默认顺序、全部显示，并把排行数量改回 5、汇总表恢复隐藏无记录行。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onReset()
-                    showResetConfirm = false
-                }) { Text("恢复", color = Fen.colors.expense) }
+        FenConfirmDialog(
+            icon = Icons.Outlined.RestartAlt,
+            iconTint = Color(0xFF3E8BF2),
+            title = "恢复默认看板？",
+            message = "会恢复默认顺序、全部显示，并把排行数量改回 5、汇总表恢复隐藏无记录行。",
+            confirmText = "恢复",
+            onConfirm = {
+                onReset()
+                showResetConfirm = false
             },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) { Text("取消") }
-            },
+            onDismiss = { showResetConfirm = false },
         )
     }
 }
