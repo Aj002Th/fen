@@ -225,6 +225,7 @@ fun AboutScreen(
             message = "数据默认只保存在本机，没有账号。\n" +
                 "联网只有两件事：检查更新（启动时最多每小时一次，或你点击检查更新时访问 GitHub 获取版本信息）；" +
                 "以及你主动开启云端同步后，连接你填写的 WebDAV。\n" +
+                "本地 MCP 只在你开启时，通过同一 WiFi 提供访问。\n" +
                 "云端文件在上传前加密，同步密码与网盘密码只留在本机。",
             onDismiss = { showPrivacy = false },
             dismissText = "好的",

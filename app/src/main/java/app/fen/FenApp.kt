@@ -31,6 +31,7 @@ import app.fen.data.sync.SyncLocalState
 import app.fen.data.sync.SyncSecrets
 import app.fen.data.sync.SyncedPrefs
 import app.fen.data.sync.WebDavSyncStore
+import app.fen.mcp.McpController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,13 +59,16 @@ class FenApp : Application() {
     lateinit var imageImport: ImageImportController
         private set
 
+    lateinit var mcp: McpController
+        private set
+
     override fun onCreate() {
         super.onCreate()
         prefs = AppPrefs(this)
         syncLocal = SyncLocalState(this)
         syncedPrefs = SyncedPrefs(this, prefs).also { it.deviceId = syncLocal.deviceId }
 
-        val db = FenDb(this, syncLocal.deviceId)
+        val db = FenDb(this, deviceId = syncLocal.deviceId)
         val autoMapStore = SqliteAutoMapStore(db)
         repository = FenRepository(
             db = db,
@@ -128,5 +132,6 @@ class FenApp : Application() {
             ),
             categories = { repository.snapshot.value.categories },
         )
+        mcp = McpController(this, repository, repository)
     }
 }

@@ -6,6 +6,10 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import app.fen.data.exchange.UNCATEGORIZED_NAME
+import app.fen.data.ledger.BatchItem
+import app.fen.data.ledger.BatchMeta
+import app.fen.data.ledger.BatchSummary
+import app.fen.data.ledger.IdempotencyRecord
 import app.fen.data.sync.SyncCodec
 import app.fen.data.sync.SyncEntityType
 import app.fen.data.sync.SyncPayload
@@ -21,9 +25,10 @@ import java.util.UUID
  */
 class FenDb(
     context: Context,
+    name: String = "fen.db",
     private val deviceId: String = "",
     private val clock: () -> Long = System::currentTimeMillis,
-) : SQLiteOpenHelper(context, "fen.db", null, DB_VERSION) {
+) : SQLiteOpenHelper(context, name, null, DB_VERSION) {
 
     private fun stamp(): SyncStamp = SyncStamp(clock(), deviceId)
 
@@ -99,6 +104,7 @@ class FenDb(
             )
             """.trimIndent()
         )
+        createMcpTables(db)
         seed(db)
     }
 
@@ -150,10 +156,11 @@ class FenDb(
         // 合并前的开发版把 v10 用作了同步表，没有 master 的 auto_map；
         // 这里也做成幂等补齐，避免版本号撞车后图片导入缺表。
         ensureAutoMapSchema(db)
+        createMcpTables(db)
 
-        // 同步从 v11 开始（master 的 v10 是 auto_map）。补列必须排在
-        // v8/v9 之前，因为那两段会写 updated_at / updated_by。
-        if (oldVersion < 11) {
+        // 同步从 v12 开始（master 的 v10 是 auto_map，v11 是 MCP 表）。
+        // 补列必须排在 v8/v9 之前，因为那两段会写 updated_at / updated_by。
+        if (oldVersion < 12) {
             addColumnIfMissing(db, "category", "updated_at", "INTEGER NOT NULL DEFAULT 0")
             addColumnIfMissing(db, "category", "updated_by", "TEXT NOT NULL DEFAULT ''")
             addColumnIfMissing(db, "tx", "updated_at", "INTEGER NOT NULL DEFAULT 0")
@@ -201,9 +208,48 @@ class FenDb(
                 """.trimIndent()
             )
         }
-        if (oldVersion < 11) {
+        if (oldVersion < 12) {
             migrateBuiltinCategoryIds(db)
         }
+    }
+
+    private fun createMcpTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS mcp_batch(
+              id TEXT PRIMARY KEY,
+              tool TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              undone_at INTEGER,
+              client_name TEXT,
+              args_summary TEXT,
+              idempotency_key TEXT
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS mcp_batch_item(
+              batch_id TEXT NOT NULL,
+              tx_id TEXT NOT NULL,
+              before_json TEXT,
+              after_json TEXT,
+              PRIMARY KEY(batch_id, tx_id)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS mcp_idempotency(
+              key TEXT PRIMARY KEY,
+              tool TEXT NOT NULL,
+              args_hash TEXT NOT NULL,
+              response_json TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              invalidated_at INTEGER
+            )
+            """.trimIndent()
+        )
     }
 
     private fun ensureImportBatchSchema(db: SQLiteDatabase) {
@@ -349,6 +395,143 @@ class FenDb(
         } finally {
             db.endTransaction()
         }
+    }
+
+    fun txById(id: String): Tx? = readableDatabase.query(
+        "tx",
+        arrayOf("id", "type", "amount", "category_id", "note", "occurred_at", "import_batch"),
+        "id = ?",
+        arrayOf(id),
+        null,
+        null,
+        null,
+    ).use { cursor -> if (cursor.moveToFirst()) cursor.toTx() else null }
+
+    fun idempotency(key: String): IdempotencyRecord? = readableDatabase.query(
+        "mcp_idempotency",
+        arrayOf("key", "tool", "args_hash", "response_json", "created_at", "invalidated_at"),
+        "key = ?",
+        arrayOf(key),
+        null,
+        null,
+        null,
+    ).use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+        IdempotencyRecord(
+            key = cursor.getString(0),
+            tool = cursor.getString(1),
+            argsHash = cursor.getString(2),
+            responseJson = cursor.getString(3),
+            createdAt = cursor.getLong(4),
+            invalidatedAt = if (cursor.isNull(5)) null else cursor.getLong(5),
+        )
+    }
+
+    fun insertIdempotency(meta: BatchMeta, createdAt: Long) {
+        writableDatabase.insertOrThrow(
+            "mcp_idempotency",
+            null,
+            ContentValues().apply {
+                put("key", meta.idempotencyKey)
+                put("tool", meta.tool)
+                put("args_hash", meta.argsHash)
+                put("response_json", meta.responseJson)
+                put("created_at", createdAt)
+            },
+        )
+    }
+
+    fun invalidateIdempotency(key: String, at: Long) {
+        writableDatabase.update(
+            "mcp_idempotency",
+            ContentValues().apply { put("invalidated_at", at) },
+            "key = ?",
+            arrayOf(key),
+        )
+    }
+
+    fun insertMcpBatch(meta: BatchMeta, createdAt: Long) {
+        writableDatabase.insertOrThrow(
+            "mcp_batch",
+            null,
+            ContentValues().apply {
+                put("id", meta.batchId)
+                put("tool", meta.tool)
+                put("created_at", createdAt)
+                put("client_name", meta.clientName)
+                put("idempotency_key", meta.idempotencyKey)
+            },
+        )
+    }
+
+    fun insertMcpBatchItem(
+        batchId: String,
+        txId: String,
+        beforeJson: String?,
+        afterJson: String?,
+    ) {
+        writableDatabase.insertOrThrow(
+            "mcp_batch_item",
+            null,
+            ContentValues().apply {
+                put("batch_id", batchId)
+                put("tx_id", txId)
+                put("before_json", beforeJson)
+                put("after_json", afterJson)
+            },
+        )
+    }
+
+    fun mcpBatch(id: String): BatchSummary? = readableDatabase.rawQuery(
+        """
+        SELECT b.id, b.tool, b.created_at, b.undone_at, b.client_name,
+               (SELECT COUNT(*) FROM mcp_batch_item i WHERE i.batch_id = b.id),
+               b.idempotency_key
+        FROM mcp_batch b WHERE b.id = ?
+        """.trimIndent(),
+        arrayOf(id),
+    ).use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+        BatchSummary(
+            id = cursor.getString(0),
+            tool = cursor.getString(1),
+            createdAt = cursor.getLong(2),
+            undoneAt = if (cursor.isNull(3)) null else cursor.getLong(3),
+            clientName = if (cursor.isNull(4)) null else cursor.getString(4),
+            itemCount = cursor.getInt(5),
+            idempotencyKey = if (cursor.isNull(6)) null else cursor.getString(6),
+        )
+    }
+
+    fun mcpBatchItems(batchId: String): List<BatchItem> = readableDatabase.query(
+        "mcp_batch_item",
+        arrayOf("tx_id", "before_json", "after_json"),
+        "batch_id = ?",
+        arrayOf(batchId),
+        null,
+        null,
+        "tx_id",
+    ).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                add(
+                    BatchItem(
+                        txId = cursor.getString(0),
+                        beforeJson = if (cursor.isNull(1)) null else cursor.getString(1),
+                        afterJson = if (cursor.isNull(2)) null else cursor.getString(2),
+                    )
+                )
+            }
+        }
+    }
+
+    fun markBatchUndone(id: String, at: Long) {
+        writableDatabase.update(
+            "mcp_batch",
+            ContentValues().apply { put("undone_at", at) },
+            "id = ? AND undone_at IS NULL",
+            arrayOf(id),
+        )
     }
 
     fun insertCategory(category: Category) = insertCategory(category, stamp())
@@ -1055,7 +1238,7 @@ class FenDb(
     }
 
     private companion object {
-        const val DB_VERSION = 11
+        const val DB_VERSION = 12
     }
 }
 
