@@ -53,3 +53,6 @@ artifacts/
 
 # Release signing config (local only)
 keystore.properties
+
+# 本机 OpenCode 配置（含本地 MCP token）
+/opencode.json
