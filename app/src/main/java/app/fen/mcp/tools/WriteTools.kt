@@ -1,5 +1,7 @@
 package app.fen.mcp.tools
 
+import app.fen.data.CategoryStyle
+import app.fen.data.categoryColorHex
 import app.fen.mcp.write.WriteService
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -33,6 +35,20 @@ class WriteTools(
             inputSchema = deleteSchema(),
             kind = ToolKind.WRITE,
             handler = { args -> service.delete(args) },
+        ),
+        ToolDescriptor(
+            name = "add_categories",
+            description = "批量新增分类（1–${batchLimit()} 条）。type 为 expense/income；name 最多 8 个字；icon 和 color 可省略，默认 food 和珊瑚红。颜色用 #RRGGBB，只接受 list_categories 里的调色板。",
+            inputSchema = addCategoriesSchema(),
+            kind = ToolKind.WRITE,
+            handler = { args -> service.addCategories(args) },
+        ),
+        ToolDescriptor(
+            name = "update_categories",
+            description = "批量修改分类（1–${batchLimit()} 条）：按 id 改名称、图标或颜色，不能改类型。patch 里只传要改的字段。",
+            inputSchema = updateCategoriesSchema(),
+            kind = ToolKind.WRITE,
+            handler = { args -> service.updateCategories(args) },
         ),
     )
 
@@ -146,6 +162,101 @@ class WriteTools(
                 put("client_request_id", idProperty())
             },
         )
+    }
+
+    private fun addCategoriesSchema(): JsonObject = buildJsonObject {
+        put("type", "object")
+        put("additionalProperties", false)
+        put("required", JsonArray(listOf(JsonPrimitive("client_request_id"), JsonPrimitive("categories"))))
+        put(
+            "properties",
+            buildJsonObject {
+                put("client_request_id", idProperty())
+                put(
+                    "categories",
+                    buildJsonObject {
+                        put("type", "array")
+                        put("minItems", 1)
+                        put("maxItems", batchLimit())
+                        put(
+                            "items",
+                            buildJsonObject {
+                                put("type", "object")
+                                put("additionalProperties", false)
+                                put("required", JsonArray(listOf(JsonPrimitive("type"), JsonPrimitive("name"))))
+                                put(
+                                    "properties",
+                                    buildJsonObject {
+                                        put("type", enumProperty(listOf("expense", "income")))
+                                        put("name", stringProperty("分类名称，最多 8 个字", maxLength = 8))
+                                        put("icon", enumProperty(CategoryStyle.icons))
+                                        put("color", colorProperty())
+                                    },
+                                )
+                            },
+                        )
+                    },
+                )
+            },
+        )
+    }
+
+    private fun updateCategoriesSchema(): JsonObject = buildJsonObject {
+        put("type", "object")
+        put("additionalProperties", false)
+        put("required", JsonArray(listOf(JsonPrimitive("client_request_id"), JsonPrimitive("updates"))))
+        put(
+            "properties",
+            buildJsonObject {
+                put("client_request_id", idProperty())
+                put(
+                    "updates",
+                    buildJsonObject {
+                        put("type", "array")
+                        put("minItems", 1)
+                        put("maxItems", batchLimit())
+                        put(
+                            "items",
+                            buildJsonObject {
+                                put("type", "object")
+                                put("additionalProperties", false)
+                                put(
+                                    "required",
+                                    JsonArray(listOf(JsonPrimitive("id"), JsonPrimitive("patch"))),
+                                )
+                                put(
+                                    "properties",
+                                    buildJsonObject {
+                                        put("id", stringProperty("分类 id，来自 list_categories"))
+                                        put(
+                                            "patch",
+                                            buildJsonObject {
+                                                put("type", "object")
+                                                put("additionalProperties", false)
+                                                put(
+                                                    "properties",
+                                                    buildJsonObject {
+                                                        put("name", stringProperty("分类名称，最多 8 个字", maxLength = 8))
+                                                        put("icon", enumProperty(CategoryStyle.icons))
+                                                        put("color", colorProperty())
+                                                    },
+                                                )
+                                            },
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    },
+                )
+            },
+        )
+    }
+
+    private fun colorProperty(): JsonObject = buildJsonObject {
+        put("type", "string")
+        put("description", "颜色 #RRGGBB，只接受现有调色板")
+        put("enum", JsonArray(CategoryStyle.colors.map { JsonPrimitive(categoryColorHex(it)) }))
     }
 
     private fun idProperty(): JsonObject = buildJsonObject {

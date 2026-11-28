@@ -3,6 +3,7 @@ package app.fen.data
 import app.fen.autobook.classify.AutoMapStore
 import app.fen.data.exchange.ImportPlan
 import app.fen.data.ledger.AddCommit
+import app.fen.data.ledger.AddCategoryCommit
 import app.fen.data.ledger.BatchSummary
 import app.fen.data.ledger.CommitResult
 import app.fen.data.ledger.DeleteCommit
@@ -11,9 +12,12 @@ import app.fen.data.ledger.LedgerReader
 import app.fen.data.ledger.LedgerWriter
 import app.fen.data.ledger.UndoResult
 import app.fen.data.ledger.UpdateBatchCommit
+import app.fen.data.ledger.UpdateCategoriesCommit
+import app.fen.data.ledger.UpdateCategoryEntry
 import app.fen.data.ledger.UpdateCommit
 import app.fen.data.ledger.UpdateEntry
 import app.fen.data.ledger.WriteFailure
+import app.fen.data.ledger.categoryFromLedgerJson
 import app.fen.data.ledger.toLedgerJson
 import app.fen.data.ledger.txFromLedgerJson
 import app.fen.data.sync.SyncPayload
@@ -302,6 +306,62 @@ class FenRepository(
         CommitResult(commit.before.map { it.id })
     }
 
+    override fun commitAddCategories(commit: AddCategoryCommit): CommitResult = synchronized(writeLock) {
+        replayOrNull(commit.meta.idempotencyKey, commit.meta.tool, commit.meta.argsHash)?.let { return it }
+
+        val now = System.currentTimeMillis()
+        val database = db.writableDatabase
+        database.beginTransaction()
+        try {
+            var order = db.nextCategoryOrder()
+            val saved = commit.items.map { it.copy(sortOrder = order++) }
+            saved.forEach { db.insertCategory(it) }
+            db.insertMcpBatch(commit.meta, now)
+            saved.forEach {
+                db.insertMcpBatchItem(commit.meta.batchId, it.id, null, it.toLedgerJson())
+            }
+            db.insertIdempotency(commit.meta, now)
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+        afterWrite()
+        CommitResult(commit.items.map { it.id })
+    }
+
+    override fun commitUpdateCategories(commit: UpdateCategoriesCommit): CommitResult = synchronized(writeLock) {
+        replayOrNull(commit.meta.idempotencyKey, commit.meta.tool, commit.meta.argsHash)?.let { return it }
+
+        val now = System.currentTimeMillis()
+        val database = db.writableDatabase
+        database.beginTransaction()
+        try {
+            commit.items.forEach { entry ->
+                val current = db.categoryById(entry.before.id)
+                    ?: throw WriteFailure.WriteConflict("Category no longer exists: ${entry.before.id}")
+                if (current != entry.before) {
+                    throw WriteFailure.WriteConflict("Category changed since it was read: ${entry.before.id}")
+                }
+            }
+            commit.items.forEach { entry ->
+                db.updateCategory(entry.after)
+                db.insertMcpBatchItem(
+                    commit.meta.batchId,
+                    entry.after.id,
+                    entry.before.toLedgerJson(),
+                    entry.after.toLedgerJson(),
+                )
+            }
+            db.insertMcpBatch(commit.meta, now)
+            db.insertIdempotency(commit.meta, now)
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+        afterWrite()
+        CommitResult(commit.items.map { it.after.id })
+    }
+
     override fun undoBatch(batchId: String): UndoResult = synchronized(writeLock) {
         val now = System.currentTimeMillis()
         val batch = db.mcpBatch(batchId) ?: return UndoResult.NotFound(batchId)
@@ -309,21 +369,41 @@ class FenRepository(
         if (now - batch.createdAt > UNDO_WINDOW_MS) return UndoResult.Conflict("Undo window expired")
 
         val items = db.mcpBatchItems(batchId)
+        val categoryBatch = batch.tool == ADD_CATEGORIES_TOOL || batch.tool == UPDATE_CATEGORIES_TOOL
         val database = db.writableDatabase
         var result: UndoResult = UndoResult.Ok(batchId)
         database.beginTransaction()
         try {
             items.forEach { item ->
-                val current = db.txById(item.txId)
-                val after = item.afterJson?.let { txFromLedgerJson(it) }
-                if (after != null && current != after) {
-                    throw WriteFailure.WriteConflict("Transaction changed after the batch: ${item.txId}")
-                }
-                val before = item.beforeJson?.let { txFromLedgerJson(it) }
-                when {
-                    before == null -> db.deleteTx(item.txId)
-                    current == null -> db.insertTx(before)
-                    else -> db.updateTx(before)
+                if (categoryBatch) {
+                    val current = db.categoryById(item.txId)
+                    val after = item.afterJson?.let { categoryFromLedgerJson(it) }
+                    if (after != null && current != after) {
+                        throw WriteFailure.WriteConflict("Category changed after the batch: ${item.txId}")
+                    }
+                    val before = item.beforeJson?.let { categoryFromLedgerJson(it) }
+                    when {
+                        before == null -> if (current != null) {
+                            if (db.countTransactions(item.txId) > 0) {
+                                throw WriteFailure.WriteConflict("Category is in use: ${item.txId}")
+                            }
+                            db.deleteCategory(item.txId)
+                        }
+                        current == null -> db.insertCategory(before)
+                        else -> db.updateCategory(before)
+                    }
+                } else {
+                    val current = db.txById(item.txId)
+                    val after = item.afterJson?.let { txFromLedgerJson(it) }
+                    if (after != null && current != after) {
+                        throw WriteFailure.WriteConflict("Transaction changed after the batch: ${item.txId}")
+                    }
+                    val before = item.beforeJson?.let { txFromLedgerJson(it) }
+                    when {
+                        before == null -> db.deleteTx(item.txId)
+                        current == null -> db.insertTx(before)
+                        else -> db.updateTx(before)
+                    }
                 }
             }
             db.markBatchUndone(batchId, now)
@@ -401,5 +481,7 @@ class FenRepository(
 
     private companion object {
         const val UNDO_WINDOW_MS = 24L * 60 * 60 * 1000
+        const val ADD_CATEGORIES_TOOL = "add_categories"
+        const val UPDATE_CATEGORIES_TOOL = "update_categories"
     }
 }

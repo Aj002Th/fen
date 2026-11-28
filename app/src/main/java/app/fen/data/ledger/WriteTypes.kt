@@ -1,5 +1,6 @@
 package app.fen.data.ledger
 
+import app.fen.data.Category
 import app.fen.data.Tx
 import app.fen.data.TxType
 import kotlinx.serialization.json.Json
@@ -36,6 +37,12 @@ data class UpdateEntry(val before: Tx, val after: Tx)
 data class UpdateBatchCommit(val items: List<UpdateEntry>, val meta: BatchMeta)
 
 data class DeleteCommit(val before: List<Tx>, val meta: BatchMeta)
+
+data class AddCategoryCommit(val items: List<Category>, val meta: BatchMeta)
+
+data class UpdateCategoryEntry(val before: Category, val after: Category)
+
+data class UpdateCategoriesCommit(val items: List<UpdateCategoryEntry>, val meta: BatchMeta)
 
 data class CommitResult(val createdIds: List<String>, val replayed: Boolean = false)
 
@@ -74,6 +81,8 @@ interface LedgerWriter {
     fun commitUpdate(commit: UpdateCommit): CommitResult
     fun commitUpdates(commit: UpdateBatchCommit): CommitResult
     fun commitDelete(commit: DeleteCommit): CommitResult
+    fun commitAddCategories(commit: AddCategoryCommit): CommitResult
+    fun commitUpdateCategories(commit: UpdateCategoriesCommit): CommitResult
     fun undoBatch(batchId: String): UndoResult
     fun batch(batchId: String): BatchSummary?
 }
@@ -87,6 +96,27 @@ fun Tx.toLedgerJson(): String = buildJsonObject {
     put("occurredAt", occurredAt)
     put("importBatch", importBatch ?: "")
 }.toString()
+
+fun Category.toLedgerJson(): String = buildJsonObject {
+    put("id", id)
+    put("name", name)
+    put("type", type.name)
+    put("icon", icon)
+    put("color", color)
+    put("sortOrder", sortOrder)
+}.toString()
+
+fun categoryFromLedgerJson(raw: String): Category {
+    val json: JsonObject = Json.parseToJsonElement(raw).jsonObject
+    return Category(
+        id = json["id"]!!.jsonPrimitive.content,
+        name = json["name"]!!.jsonPrimitive.content,
+        type = TxType.valueOf(json["type"]!!.jsonPrimitive.content),
+        icon = json["icon"]!!.jsonPrimitive.content,
+        color = json["color"]!!.jsonPrimitive.content.toLong(),
+        sortOrder = json["sortOrder"]!!.jsonPrimitive.content.toInt(),
+    )
+}
 
 fun txFromLedgerJson(raw: String): Tx {
     val json: JsonObject = Json.parseToJsonElement(raw).jsonObject

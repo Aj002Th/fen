@@ -546,6 +546,16 @@ class FenDb(
         writableDatabase.update("category", category.toValues(stamp), "id = ?", arrayOf(category.id))
     }
 
+    fun categoryById(id: String): Category? = readableDatabase.query(
+        "category",
+        arrayOf("id", "name", "type", "icon", "color", "sort_order"),
+        "id = ?",
+        arrayOf(id),
+        null,
+        null,
+        null,
+    ).use { cursor -> if (cursor.moveToFirst()) cursor.toCategory() else null }
+
     /** 同一类型内按给定顺序重写 sort_order；另一类型不动。只给真的挪了位置的分类记修改时间。 */
     fun reorderCategories(type: TxType, orderedIds: List<String>) {
         val db = writableDatabase

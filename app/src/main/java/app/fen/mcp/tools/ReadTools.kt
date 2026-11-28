@@ -4,6 +4,7 @@ import app.fen.data.Category
 import app.fen.data.Snapshot
 import app.fen.data.Tx
 import app.fen.data.TxType
+import app.fen.data.categoryColorHex
 import app.fen.data.ledger.LedgerReader
 import app.fen.data.query.GroupBy
 import app.fen.data.query.Sort
@@ -60,7 +61,7 @@ class ReadTools(
         ),
         ToolDescriptor(
             name = "list_categories",
-            description = "列出分类 id、名称、类型、使用次数和最近使用时间。写入前必须先拿 id。",
+            description = "列出分类 id、名称、类型、图标、颜色、使用次数和最近使用时间。写入前必须先拿 id。",
             inputSchema = listCategoriesSchema(),
             kind = ToolKind.READ,
             handler = { args -> listCategories(args) },
@@ -382,6 +383,8 @@ class ReadTools(
         put("id", id)
         put("name", name)
         put("type", type.name.lowercase())
+        put("icon", icon)
+        put("color", categoryColorHex(color))
         put("usage_count", usageCount)
         put("last_used_at", lastUsedAt?.let { JsonPrimitive(isoOffset(it)) } ?: JsonNull)
     }
