@@ -17,7 +17,7 @@ object McpInstructions {
     const val TEXT =
         "Fen 是用户手机上的本地记账账本。金额以分为整数存储，响应同时给 amount（元，两位小数字符串）。" +
             "日期为本地时区。建议先调用 get_overview 了解数据范围和当前月份，再用 get_summary 聚合、" +
-            "list_transactions 查明细、list_categories 拿分类 id。不要臆造分类 id。" +
+            "list_transactions 查明细、list_categories 拿分类 id。不要臆造分类 id；没有合适的分类时用 add_categories 新建。" +
             "写入默认关闭；如果工具列表里没有写工具，说明用户没有开启写入，不要重试。"
 }
 

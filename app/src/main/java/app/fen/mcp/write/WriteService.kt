@@ -1,13 +1,20 @@
 package app.fen.mcp.write
 
+import app.fen.data.Category
+import app.fen.data.CategoryStyle
 import app.fen.data.Tx
 import app.fen.data.TxType
+import app.fen.data.categoryColorHex
+import app.fen.data.parseCategoryColor
+import app.fen.data.ledger.AddCategoryCommit
 import app.fen.data.ledger.AddCommit
 import app.fen.data.ledger.BatchMeta
 import app.fen.data.ledger.DeleteCommit
 import app.fen.data.ledger.LedgerReader
 import app.fen.data.ledger.LedgerWriter
 import app.fen.data.ledger.UpdateBatchCommit
+import app.fen.data.ledger.UpdateCategoriesCommit
+import app.fen.data.ledger.UpdateCategoryEntry
 import app.fen.data.ledger.UpdateCommit
 import app.fen.data.ledger.UpdateEntry
 import app.fen.data.ledger.WriteFailure
@@ -229,6 +236,163 @@ class WriteService(
         }
     }
 
+    fun addCategories(args: JsonObject): ToolResult {
+        val key = requestKey(args) ?: return validation("client_request_id must be 8..64 characters")
+        val itemsJson = args["categories"] as? JsonArray
+            ?: return validation("categories must be an array")
+        if (itemsJson.isEmpty()) return validation("categories must not be empty")
+        if (itemsJson.size > batchLimit()) {
+            return limit("At most ${batchLimit()} categories per batch")
+        }
+
+        val hash = argsHash(args)
+        replay("add_categories", key, hash)?.let { return it }
+
+        val items = ArrayList<Category>(itemsJson.size)
+        itemsJson.forEachIndexed { index, element ->
+            val obj = element as? JsonObject
+                ?: return validation("categories[$index] must be an object")
+            val category = parseNewCategory(obj)
+                ?: return validation("Invalid category at index $index")
+            items += category
+        }
+
+        val batchId = newId()
+        val response = buildJsonObject {
+            put("batch_id", batchId)
+            put("created", buildJsonArray { items.forEach { add(it.toMcpJson()) } })
+            put("replayed", false)
+        }
+        val meta = BatchMeta(
+            batchId = batchId,
+            tool = "add_categories",
+            idempotencyKey = key,
+            argsHash = hash,
+            clientName = null,
+            responseJson = response.toString(),
+        )
+        return commit {
+            val result = writer.commitAddCategories(AddCategoryCommit(items, meta))
+            val body = if (result.replayed) {
+                (replayResponse(key) as? ToolResult.Ok)?.payload ?: response
+            } else {
+                response
+            }
+            ToolResult.Ok(body)
+        }
+    }
+
+    fun updateCategories(args: JsonObject): ToolResult {
+        val key = requestKey(args) ?: return validation("client_request_id must be 8..64 characters")
+        val updates = args["updates"] as? JsonArray
+            ?: return validation("updates must be an array")
+        if (updates.isEmpty()) return validation("updates must not be empty")
+        if (updates.size > batchLimit()) {
+            return limit("At most ${batchLimit()} categories per batch")
+        }
+
+        val hash = argsHash(args)
+        replay("update_categories", key, hash)?.let { return it }
+
+        val snapshot = reader.readSnapshot()
+        val seen = HashSet<String>(updates.size)
+        val entries = ArrayList<UpdateCategoryEntry>(updates.size)
+        updates.forEachIndexed { index, element ->
+            val obj = element as? JsonObject ?: return validation("updates[$index] must be an object")
+            val id = obj.stringOrNull("id") ?: return validation("updates[$index].id is required")
+            val patch = obj["patch"] as? JsonObject
+                ?: return validation("updates[$index].patch must be an object")
+            if (patch.isEmpty()) return validation("updates[$index].patch must not be empty")
+            if (patch.keys.none { it == "name" || it == "icon" || it == "color" || it == "type" }) {
+                return validation("updates[$index].patch has no supported fields")
+            }
+            if (!seen.add(id)) return validation("duplicate category id: $id")
+            val current = snapshot.categories.firstOrNull { it.id == id }
+                ?: return notFound("Category not found: $id")
+            val after = applyCategoryPatch(current, patch)
+                ?: return validation("Invalid patch at updates[$index]")
+            entries += UpdateCategoryEntry(current, after)
+        }
+
+        val batchId = newId()
+        val response = buildJsonObject {
+            put("batch_id", batchId)
+            put("updated", buildJsonArray { entries.forEach { add(it.after.toMcpJson()) } })
+        }
+        val meta = BatchMeta(
+            batchId = batchId,
+            tool = "update_categories",
+            idempotencyKey = key,
+            argsHash = hash,
+            clientName = null,
+            responseJson = response.toString(),
+        )
+        return commit {
+            val result = writer.commitUpdateCategories(UpdateCategoriesCommit(entries, meta))
+            val body = if (result.replayed) {
+                (replayResponse(key) as? ToolResult.Ok)?.payload ?: response
+            } else {
+                response
+            }
+            ToolResult.Ok(body)
+        }
+    }
+
+    private fun parseNewCategory(obj: JsonObject): Category? {
+        val type = when (obj.stringOrNull("type")) {
+            "expense" -> TxType.EXPENSE
+            "income" -> TxType.INCOME
+            else -> return null
+        }
+        val name = obj.stringOrNull("name")?.trim() ?: return null
+        if (name.isEmpty() || name.length > MAX_CATEGORY_NAME) return null
+        val icon = obj.stringOrNull("icon") ?: CategoryStyle.defaultIcon
+        if (!CategoryStyle.isIcon(icon)) return null
+        val color = if (obj.containsKey("color")) {
+            obj.stringOrNull("color")?.let { parseCategoryColor(it) } ?: return null
+        } else {
+            CategoryStyle.defaultColor
+        }
+        if (!CategoryStyle.isColor(color)) return null
+        return Category(
+            id = newId(),
+            name = name,
+            type = type,
+            icon = icon,
+            color = color,
+            sortOrder = 0,
+        )
+    }
+
+    private fun applyCategoryPatch(category: Category, patch: JsonObject): Category? {
+        if (patch.containsKey("type")) return null
+        var name = category.name
+        var icon = category.icon
+        var color = category.color
+
+        if (patch.containsKey("name")) {
+            name = patch.stringOrNull("name")?.trim() ?: return null
+            if (name.isEmpty() || name.length > MAX_CATEGORY_NAME) return null
+        }
+        if (patch.containsKey("icon")) {
+            icon = patch.stringOrNull("icon") ?: return null
+            if (!CategoryStyle.isIcon(icon)) return null
+        }
+        if (patch.containsKey("color")) {
+            color = patch.stringOrNull("color")?.let { parseCategoryColor(it) } ?: return null
+            if (!CategoryStyle.isColor(color)) return null
+        }
+        return category.copy(name = name, icon = icon, color = color)
+    }
+
+    private fun Category.toMcpJson(): JsonObject = buildJsonObject {
+        put("id", id)
+        put("name", name)
+        put("type", type.name.lowercase())
+        put("icon", icon)
+        put("color", categoryColorHex(color))
+    }
+
     private fun parseTx(obj: JsonObject, index: Int): Tx? {
         val type = when (obj.stringOrNull("type")) {
             "expense" -> TxType.EXPENSE
@@ -377,5 +541,6 @@ class WriteService(
     private companion object {
         const val MIN_TIME = 946_684_800_000L // 2000-01-01
         const val MAX_TIME = 4_102_444_800_000L // 2100-01-01
+        const val MAX_CATEGORY_NAME = 8
     }
 }

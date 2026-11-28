@@ -656,7 +656,7 @@ private fun FaqSheet(
             )
             FaqItem(
                 "写入失败",
-                "确认“允许 AI 记账”已开启，且分类 id 来自 list_categories。",
+                "确认“允许 AI 记账”已开启，且分类 id 来自 list_categories；没有合适的分类可让 AI 用 add_categories 新建。",
             )
             FaqItem(
                 "息屏后连不上",

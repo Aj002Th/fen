@@ -4,6 +4,7 @@ import app.fen.data.Category
 import app.fen.data.Snapshot
 import app.fen.data.Tx
 import app.fen.data.TxType
+import app.fen.data.ledger.AddCategoryCommit
 import app.fen.data.ledger.AddCommit
 import app.fen.data.ledger.BatchSummary
 import app.fen.data.ledger.CommitResult
@@ -13,6 +14,8 @@ import app.fen.data.ledger.LedgerReader
 import app.fen.data.ledger.LedgerWriter
 import app.fen.data.ledger.UndoResult
 import app.fen.data.ledger.UpdateBatchCommit
+import app.fen.data.ledger.UpdateCategoriesCommit
+import app.fen.data.ledger.UpdateCategoryEntry
 import app.fen.data.ledger.UpdateCommit
 import app.fen.data.ledger.UpdateEntry
 import app.fen.mcp.tools.ToolResult
@@ -20,6 +23,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -302,11 +307,156 @@ class WriteServiceTest {
         assertEquals("VALIDATION", (service.add(args) as ToolResult.Error).code)
     }
 
-    private class FakeLedger(private val categories: List<Category>) : LedgerReader, LedgerWriter {
+    @Test
+    fun addsCategoryWithDefaults() {
+        val result = service.addCategories(
+            buildJsonObject {
+                put("client_request_id", "request-category-1")
+                put(
+                    "categories",
+                    buildJsonArray {
+                        add(buildJsonObject {
+                            put("type", "expense")
+                            put("name", "咖啡")
+                        })
+                    },
+                )
+            }
+        )
+
+        assertTrue(result is ToolResult.Ok)
+        val created = (result as ToolResult.Ok).payload["created"]!!.jsonArray.single().jsonObject
+        assertEquals("咖啡", created["name"]!!.jsonPrimitive.content)
+        assertEquals("food", created["icon"]!!.jsonPrimitive.content)
+        assertEquals("#F2583E", created["color"]!!.jsonPrimitive.content)
+        assertEquals(3, ledger.categories.size)
+    }
+
+    @Test
+    fun addsCategoryWithIconAndColor() {
+        val result = service.addCategories(
+            buildJsonObject {
+                put("client_request_id", "request-category-2")
+                put(
+                    "categories",
+                    buildJsonArray {
+                        add(buildJsonObject {
+                            put("type", "income")
+                            put("name", "外快")
+                            put("icon", "bonus")
+                            put("color", "#3E8BF2")
+                        })
+                    },
+                )
+            }
+        )
+
+        assertTrue(result is ToolResult.Ok)
+        val saved = ledger.categories.first { it.name == "外快" }
+        assertEquals(TxType.INCOME, saved.type)
+        assertEquals("bonus", saved.icon)
+        assertEquals(0xFF3E8BF2, saved.color)
+    }
+
+    @Test
+    fun rejectsBadCategoryFields() {
+        fun args(name: String, icon: String? = null, color: String? = null) = buildJsonObject {
+            put("client_request_id", "request-category-bad")
+            put(
+                "categories",
+                buildJsonArray {
+                    add(buildJsonObject {
+                        put("type", "expense")
+                        put("name", name)
+                        if (icon != null) put("icon", icon)
+                        if (color != null) put("color", color)
+                    })
+                },
+            )
+        }
+
+        assertEquals("VALIDATION", (service.addCategories(args("名".repeat(9))) as ToolResult.Error).code)
+        assertEquals("VALIDATION", (service.addCategories(args("咖啡", icon = "rocket")) as ToolResult.Error).code)
+        assertEquals("VALIDATION", (service.addCategories(args("咖啡", color = "#123456")) as ToolResult.Error).code)
+    }
+
+    @Test
+    fun updatesCategoryFields() {
+        val result = service.updateCategories(
+            buildJsonObject {
+                put("client_request_id", "request-category-update")
+                put(
+                    "updates",
+                    buildJsonArray {
+                        add(buildJsonObject {
+                            put("id", food.id)
+                            put(
+                                "patch",
+                                buildJsonObject {
+                                    put("name", "吃饭")
+                                    put("icon", "meal")
+                                },
+                            )
+                        })
+                    },
+                )
+            }
+        )
+
+        assertTrue(result is ToolResult.Ok)
+        val saved = ledger.categories.first { it.id == food.id }
+        assertEquals("吃饭", saved.name)
+        assertEquals("meal", saved.icon)
+        assertEquals(food.color, saved.color)
+        assertEquals(food.type, saved.type)
+    }
+
+    @Test
+    fun updateCategoryRejectsTypeChange() {
+        val result = service.updateCategories(
+            buildJsonObject {
+                put("client_request_id", "request-category-type")
+                put(
+                    "updates",
+                    buildJsonArray {
+                        add(buildJsonObject {
+                            put("id", food.id)
+                            put("patch", buildJsonObject { put("type", "income") })
+                        })
+                    },
+                )
+            }
+        )
+
+        assertEquals("VALIDATION", (result as ToolResult.Error).code)
+    }
+
+    @Test
+    fun updateCategoryRejectsUnknownId() {
+        val result = service.updateCategories(
+            buildJsonObject {
+                put("client_request_id", "request-category-missing")
+                put(
+                    "updates",
+                    buildJsonArray {
+                        add(buildJsonObject {
+                            put("id", "missing")
+                            put("patch", buildJsonObject { put("name", "新的") })
+                        })
+                    },
+                )
+            }
+        )
+
+        assertEquals("NOT_FOUND", (result as ToolResult.Error).code)
+    }
+
+    private class FakeLedger(initialCategories: List<Category>) : LedgerReader, LedgerWriter {
         val txs = mutableListOf<Tx>()
+        val categories = initialCategories.toMutableList()
         val idem = mutableMapOf<String, IdempotencyRecord>()
 
-        override fun readSnapshot() = Snapshot(categories, txs.toList())
+        override fun readSnapshot() = Snapshot(categories.toList(), txs.toList())
 
         override fun idempotency(key: String): IdempotencyRecord? = idem[key]
 
@@ -364,6 +514,35 @@ class WriteServiceTest {
                 null,
             )
             return CommitResult(commit.before.map { it.id })
+        }
+
+        override fun commitAddCategories(commit: AddCategoryCommit): CommitResult {
+            categories += commit.items
+            idem[commit.meta.idempotencyKey] = IdempotencyRecord(
+                commit.meta.idempotencyKey,
+                commit.meta.tool,
+                commit.meta.argsHash,
+                commit.meta.responseJson,
+                0,
+                null,
+            )
+            return CommitResult(commit.items.map { it.id })
+        }
+
+        override fun commitUpdateCategories(commit: UpdateCategoriesCommit): CommitResult {
+            commit.items.forEach { entry ->
+                val index = categories.indexOfFirst { it.id == entry.before.id }
+                if (index >= 0) categories[index] = entry.after
+            }
+            idem[commit.meta.idempotencyKey] = IdempotencyRecord(
+                commit.meta.idempotencyKey,
+                commit.meta.tool,
+                commit.meta.argsHash,
+                commit.meta.responseJson,
+                0,
+                null,
+            )
+            return CommitResult(commit.items.map { it.after.id })
         }
 
         override fun undoBatch(batchId: String): UndoResult = UndoResult.Ok(batchId)

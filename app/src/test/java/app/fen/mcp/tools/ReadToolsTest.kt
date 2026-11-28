@@ -23,7 +23,7 @@ import org.junit.Test
 class ReadToolsTest {
 
     private val zone = ZoneId.of("Asia/Shanghai")
-    private val food = Category("c-food", "餐饮", TxType.EXPENSE, "food", 0L, 0)
+    private val food = Category("c-food", "餐饮", TxType.EXPENSE, "food", 0xFFF2583E, 0)
     private val shopping = Category("c-shopping", "购物", TxType.EXPENSE, "shopping", 0L, 1)
     private val salary = Category("c-salary", "工资", TxType.INCOME, "salary", 0L, 2)
     private val categories = listOf(food, shopping, salary)
@@ -153,6 +153,8 @@ class ReadToolsTest {
         assertEquals(3, list.size)
         val foodJson = list.first { it.jsonObject["id"]!!.jsonPrimitive.content == food.id }.jsonObject
         assertEquals(2, foodJson["usage_count"]!!.jsonPrimitive.content.toInt())
+        assertEquals("food", foodJson["icon"]!!.jsonPrimitive.content)
+        assertEquals("#F2583E", foodJson["color"]!!.jsonPrimitive.content)
     }
 
     @Test

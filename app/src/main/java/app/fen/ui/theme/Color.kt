@@ -1,5 +1,6 @@
 package app.fen.ui.theme
 
+import app.fen.data.CategoryStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 
@@ -27,17 +28,8 @@ val ExpenseNight = Color(0xFFFF6B52)
 val IncomeNight = Color(0xFF35C98A)
 val LinkNight = Color(0xFF6C9BFF)
 
-// 分类底色（用于图标圆底，低饱和）
-val CategoryPalette = listOf(
-    Color(0xFFF2583E), // coral
-    Color(0xFF3E8BF2), // blue
-    Color(0xFF17A467), // green
-    Color(0xFFF2A93E), // amber
-    Color(0xFF8B6CF2), // violet
-    Color(0xFFE05C9A), // pink
-    Color(0xFF21B8C7), // cyan
-    Color(0xFF7C8794), // slate
-)
+// 分类底色（用于图标圆底，低饱和）；与 MCP 写入共用 CategoryStyle
+val CategoryPalette = CategoryStyle.colors.map { Color(it) }
 
 /** 存进数据库的 ARGB 值 */
 val CategoryColorValues = CategoryPalette.map { it.toArgb().toLong() and 0xFFFFFFFFL }
