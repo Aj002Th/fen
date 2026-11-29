@@ -48,6 +48,50 @@ class SyncEngineTest {
     )
 
     @Test
+    fun probeReportsMissingDirectoryForUserToCreate() = runBlocking {
+        val repo = FakeRepo(SyncPayload())
+        val state = FakeState()
+        val store = FakeStore(file = null, etag = null).apply {
+            writability = Writability.MISSING
+        }
+
+        val info = engine(repo, state, store, this).probe(config(), "p").getOrThrow()
+
+        assertTrue(info.directoryMissing)
+        assertFalse(info.hasRemote)
+    }
+
+    @Test
+    fun probeReportsReadyDirectory() = runBlocking {
+        val repo = FakeRepo(SyncPayload())
+        val state = FakeState()
+        val store = FakeStore(file = "x", etag = "e1").apply {
+            writability = Writability.WRITABLE
+        }
+
+        val info = engine(repo, state, store, this).probe(config(), "p").getOrThrow()
+
+        assertFalse(info.directoryMissing)
+        assertTrue(info.hasRemote)
+    }
+
+    @Test
+    fun createDirectoryAsksStoreToCreate() = runBlocking {
+        val repo = FakeRepo(SyncPayload())
+        val state = FakeState()
+        val store = FakeStore(file = null, etag = null)
+
+        engine(repo, state, store, this).createDirectory(config(), "p").getOrThrow()
+
+        assertEquals(1, store.ensured)
+    }
+
+    private fun config() = WebDavConfig(
+        endpoint = "https://dav.example.com/fen/",
+        username = "u",
+    )
+
+    @Test
     fun cleanAndSameEtagDoesNothing() = runBlocking {
         val repo = FakeRepo(SyncPayload())
         val state = FakeState().apply {
@@ -339,8 +383,18 @@ class SyncEngineTest {
         var downloads = 0
         var conflictsLeft = 0
         var returnNoEtag = false
+        var writability = Writability.UNKNOWN
+        var ensured = 0
 
         override suspend fun stat(): RemoteStat = RemoteStat(file != null, etag)
+
+        override suspend fun checkWritable(): Writability = writability
+
+        override suspend fun ensureDirectory(): Boolean {
+            ensured++
+            writability = Writability.WRITABLE
+            return true
+        }
 
         override suspend fun download(): String? {
             downloads++

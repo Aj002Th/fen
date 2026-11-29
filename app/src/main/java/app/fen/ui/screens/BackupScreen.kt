@@ -19,9 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Upload
@@ -50,8 +53,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fen.data.sync.CloudSyncState
 import app.fen.data.sync.WebDavConfig
@@ -78,6 +84,7 @@ fun BackupScreen(
     cloudProbe: CloudProbe,
     cloudEnableError: String?,
     onCheckCloud: (WebDavConfig, String) -> Unit,
+    onCreateCloudDirectory: (WebDavConfig, String) -> Unit,
     onResetCloudProbe: () -> Unit,
     onClearCloudError: () -> Unit,
     onEnableCloud: (WebDavConfig, String, String) -> Unit,
@@ -218,6 +225,7 @@ fun BackupScreen(
             connecting = cloudState.connecting,
             enableError = cloudEnableError,
             onCheck = onCheckCloud,
+            onCreateDirectory = onCreateCloudDirectory,
             onReset = {
                 onResetCloudProbe()
                 onClearCloudError()
@@ -291,6 +299,7 @@ private fun CloudConfigSheet(
     connecting: Boolean,
     enableError: String?,
     onCheck: (WebDavConfig, String) -> Unit,
+    onCreateDirectory: (WebDavConfig, String) -> Unit,
     onReset: () -> Unit,
     onEnable: (WebDavConfig, String, String) -> Unit,
     onDismiss: () -> Unit,
@@ -304,8 +313,15 @@ private fun CloudConfigSheet(
     var showWebDavPassword by rememberSaveable { mutableStateOf(false) }
     var showSyncPassword by rememberSaveable { mutableStateOf(false) }
     var showSyncConfirm by rememberSaveable { mutableStateOf(false) }
+    var showCreateConfirm by rememberSaveable { mutableStateOf(false) }
 
     fun edited() = onReset()
+
+    val config = WebDavConfig(
+        endpoint = endpoint.trim(),
+        username = username.trim(),
+        allowInsecure = allowInsecure,
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -336,7 +352,7 @@ private fun CloudConfigSheet(
                 },
                 label = { Text("WebDAV 目录") },
                 placeholder = { Text("https://dav.example.com/fen") },
-                supportingText = { Text("目录需要已存在且可写。") },
+                supportingText = { Text("目录需要可写；不存在时可以在这里创建。") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -386,25 +402,58 @@ private fun CloudConfigSheet(
             }
 
             when (probe) {
-                CloudProbe.Checking -> Text(
-                    "正在检查目录…",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Fen.colors.inkSoft,
+                CloudProbe.Checking -> CloudStatusCard(
+                    tint = Fen.colors.link,
+                    title = "正在检查目录…",
+                    message = "确认目录存在、可写，顺便看看云端有没有账本。",
+                    loading = true,
                 )
-                is CloudProbe.Failed -> Text(
-                    probe.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ErrorColor,
+                CloudProbe.Creating -> CloudStatusCard(
+                    icon = Icons.Outlined.CreateNewFolder,
+                    tint = Fen.colors.link,
+                    title = "正在创建目录…",
+                    message = "正在网盘里逐级建文件夹，上一层会先建好。",
+                    detail = endpoint.trim(),
+                    loading = true,
+                )
+                CloudProbe.Missing -> CloudStatusCard(
+                    icon = Icons.Outlined.CreateNewFolder,
+                    tint = Color(0xFFF2A93E),
+                    title = "目录不存在",
+                    message = "点下面的按钮就在网盘里逐级创建这个文件夹，只建文件夹，不会上传账本。" +
+                        "也可以先去网盘建好再检查。",
+                    detail = endpoint.trim(),
+                )
+                is CloudProbe.Failed -> CloudStatusCard(
+                    icon = Icons.Outlined.ErrorOutline,
+                    tint = ErrorColor,
+                    title = "操作失败",
+                    message = probe.message,
                 )
                 is CloudProbe.Ready -> {
-                    Text(
-                        if (probe.hasRemote) {
-                            "目录可写，云端已有账本。请输入原来的同步密码。"
-                        } else {
-                            "目录可写，云端还没有账本。设置一个同步密码。"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    if (probe.justCreated) {
+                        CloudStatusCard(
+                            icon = Icons.Outlined.CheckCircle,
+                            tint = Color(0xFF17A467),
+                            title = "目录已创建",
+                            message = "云端还没有账本，设置一个同步密码就能开始上传。",
+                            detail = endpoint.trim(),
+                        )
+                    } else if (probe.hasRemote) {
+                        CloudStatusCard(
+                            icon = Icons.Outlined.Cloud,
+                            tint = Fen.colors.link,
+                            title = "云端已有账本",
+                            message = "目录可写。请输入原来的同步密码来打开它。",
+                        )
+                    } else {
+                        CloudStatusCard(
+                            icon = Icons.Outlined.CheckCircle,
+                            tint = Color(0xFF17A467),
+                            title = "目录可写",
+                            message = "云端还没有账本，设置一个同步密码就能开始上传。",
+                        )
+                    }
                     OutlinedTextField(
                         value = syncPassword,
                         onValueChange = { syncPassword = it },
@@ -465,12 +514,6 @@ private fun CloudConfigSheet(
                 )
             }
 
-            val config = WebDavConfig(
-                endpoint = endpoint.trim(),
-                username = username.trim(),
-                allowInsecure = allowInsecure,
-            )
-
             when {
                 probe is CloudProbe.Ready && probe.hasRemote -> Button(
                     onClick = { onEnable(config, password, syncPassword) },
@@ -488,18 +531,103 @@ private fun CloudConfigSheet(
                 ) {
                     Text(if (connecting) "正在连接…" else "开启并上传")
                 }
+                probe is CloudProbe.Missing -> Button(
+                    onClick = { showCreateConfirm = true },
+                    enabled = !connecting,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CreateNewFolder,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text("创建这个目录")
+                }
                 else -> Button(
                     onClick = { onCheck(config, password) },
                     enabled = !connecting &&
                         probe !is CloudProbe.Checking &&
+                        probe !is CloudProbe.Creating &&
                         endpoint.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         when {
+                            probe is CloudProbe.Creating -> "正在创建目录…"
                             probe is CloudProbe.Checking -> "正在检查…"
                             else -> "检查目录"
                         }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showCreateConfirm) {
+        FenConfirmDialog(
+            icon = Icons.Outlined.CreateNewFolder,
+            iconTint = Color(0xFFF2A93E),
+            title = "在网盘中创建目录？",
+            message = "会在网盘里逐级创建：\n\n${endpoint.trim()}\n\n" +
+                "只创建文件夹，不会上传账本。创建完还要设置同步密码才会开始同步。",
+            confirmText = "创建目录",
+            onConfirm = {
+                showCreateConfirm = false
+                onCreateDirectory(config, password)
+            },
+            onDismiss = { showCreateConfirm = false },
+        )
+    }
+}
+
+/** 检查 / 创建目录的结果卡片：图标 + 标题 + 说明，必要时带上要操作的地址。 */
+@Composable
+private fun CloudStatusCard(
+    tint: Color,
+    title: String,
+    message: String,
+    icon: ImageVector? = null,
+    detail: String? = null,
+    loading: Boolean = false,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = tint.copy(alpha = if (Fen.colors.isDark) 0.16f else 0.09f),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = tint,
+                )
+            } else if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.size(10.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Fen.colors.ink)
+                Text(message, style = MaterialTheme.typography.bodyMedium, color = Fen.colors.inkSoft)
+                if (detail != null) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        color = Fen.colors.inkSoft,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

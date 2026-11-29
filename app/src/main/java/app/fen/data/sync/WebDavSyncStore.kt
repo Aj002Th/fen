@@ -3,6 +3,7 @@ package app.fen.data.sync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -69,14 +70,22 @@ class WebDavSyncStore(
         if (isMissingInMultistatus(dav)) return@withContext Writability.MISSING
 
         val xml = dav.body
-        val hasPrivileges = xml.contains("privilege-set", ignoreCase = true)
+        writabilityFrom(xml)
+    }
+
+    /**
+     * 看 PROPFIND 里的 current-user-privilege-set。
+     *
+     * 只有真的返回了 privilege 条目才算数：有的服务（WsgiDAV）会把没实现的属性
+     * 原样回一个 404 的空元素，元素名里也带 `privilege-set`，不能当成「有权限信息」。
+     */
+    internal fun writabilityFrom(xml: String): Writability {
         val writable = Regex("<(?:\\w+:)?(write|write-content|write-properties)\\s*/>")
             .containsMatchIn(xml)
-        when {
-            writable -> Writability.WRITABLE
-            hasPrivileges -> Writability.READ_ONLY
-            else -> Writability.UNKNOWN
-        }
+        if (writable) return Writability.WRITABLE
+        val hasPrivilegeInfo =
+            Regex("<(?:\\w+:)?privilege(?:\\s[^>]*)?>").containsMatchIn(xml)
+        return if (hasPrivilegeInfo) Writability.READ_ONLY else Writability.UNKNOWN
     }
 
     override suspend fun download(): String? = withContext(Dispatchers.IO) {
@@ -104,6 +113,67 @@ class WebDavSyncStore(
                 response.isSuccessful -> UploadResult.Success(etagOf(response))
                 response.code == HTTP_PRECONDITION_FAILED || response.code == HTTP_CONFLICT ->
                     UploadResult.Conflict
+                else -> throw httpError(response.code)
+            }
+        }
+    }
+
+    override suspend fun ensureDirectory(): Boolean = withContext(Dispatchers.IO) {
+        if (!isDirectory) return@withContext false
+        val levels = directoryLevels()
+        if (levels.isEmpty()) return@withContext false
+        levels.forEach { ensureCollection(it) }
+        true
+    }
+
+    /**
+     * 从根到目标目录，逐级给出地址；MKCOL 一次只能建一层，父目录得先存在。
+     * 已编码的路径段原样拼接，中文不会被二次编码。
+     */
+    internal fun directoryLevels(): List<String> {
+        val url = baseUrl.toHttpUrlOrNull() ?: return emptyList()
+        val root = url.newBuilder()
+            .query(null)
+            .fragment(null)
+            .encodedPath("/")
+            .build()
+            .toString()
+        var parent = root
+        return url.encodedPathSegments.filter { it.isNotEmpty() }.map { segment ->
+            parent = "$parent$segment/"
+            parent
+        }
+    }
+
+    /** 目录已存在就跳过；不存在就 MKCOL 建这一层。 */
+    private fun ensureCollection(url: String) {
+        val dav = propfind(url, "0")
+        when {
+            // 连不上。别把它当成「不存在」去盲建。
+            dav.code == 0 -> throw IOException("连不上 WebDAV 服务器")
+            dav.code in 200..299 && !isMissingInMultistatus(dav) -> {
+                // 207 说它存在，但 resourcetype 不是 collection：有同名文件挡路。
+                if (dav.code == 207 && !dav.body.contains("collection", ignoreCase = true)) {
+                    throw IOException("这个地址已经有一个同名文件，没法建成目录")
+                }
+            }
+            // 有的服务对已存在的目录回 405。
+            dav.code == HTTP_METHOD_NOT_ALLOWED -> Unit
+            else -> mkcol(url)
+        }
+    }
+
+    private fun mkcol(url: String) {
+        val request = requestBuilder(url)
+            .method("MKCOL", ByteArray(0).toRequestBody(null))
+            .build()
+        client.newCall(request).execute().use { response ->
+            when {
+                response.isSuccessful -> Unit
+                response.code == HTTP_METHOD_NOT_ALLOWED -> Unit
+                // 父目录还没建出来。逐级建的顺序下一般不会走到这里。
+                response.code == HTTP_CONFLICT ->
+                    throw IOException("上一层目录不存在，没法创建这一层")
                 else -> throw httpError(response.code)
             }
         }
@@ -201,6 +271,7 @@ class WebDavSyncStore(
         const val HTTP_NOT_FOUND = 404
         const val HTTP_CONFLICT = 409
         const val HTTP_PRECONDITION_FAILED = 412
+        const val HTTP_METHOD_NOT_ALLOWED = 405
 
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         val XML_MEDIA_TYPE = "application/xml; charset=utf-8".toMediaType()
