@@ -1,10 +1,5 @@
 package app.fen.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -16,18 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -46,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.fen.ui.theme.Fen
-import app.fen.util.label
 import app.fen.util.shortDate
 import java.time.LocalDate
 import java.time.YearMonth
@@ -54,7 +40,7 @@ import java.time.YearMonth
 /**
  * 统计范围选择：快捷项 + 区间日历。
  * 第一次点选起点，第二次点选终点；再点早于起点的日期会重新开始。
- * 点月份标题可展开年/月面板，直接跳到任意月份，不用逐月翻。
+ * 月份标题可逐层进入月/年网格，直接跳到任意月份。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,8 +55,6 @@ fun StatsRangePickerSheet(
     var start by remember { mutableStateOf(initialStart) }
     var end by remember { mutableStateOf(initialEnd) }
     var selectingStart by remember { mutableStateOf(true) }
-    var showMonthPanel by remember { mutableStateOf(false) }
-    var pickerYear by remember { mutableStateOf(cursorMonth.year) }
     val today = LocalDate.now()
 
     fun setRange(from: LocalDate, until: LocalDate) {
@@ -79,8 +63,6 @@ fun StatsRangePickerSheet(
         start = s
         end = e
         cursorMonth = YearMonth.from(s)
-        pickerYear = s.year
-        showMonthPanel = false
         selectingStart = true
     }
 
@@ -132,113 +114,52 @@ fun StatsRangePickerSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleAction(
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = "上个月",
-                    onClick = {
-                        cursorMonth = cursorMonth.minusMonths(1)
-                        pickerYear = cursorMonth.year
-                    },
-                )
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            pickerYear = cursorMonth.year
-                            showMonthPanel = !showMonthPanel
-                        }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            CalendarNavigator(
+                month = cursorMonth,
+                onMonthChange = { cursorMonth = it },
+                maxMonth = YearMonth.from(today),
+                trailing = {
                     Text(
-                        text = cursorMonth.label(),
-                        style = MaterialTheme.typography.titleLarge,
+                        text = if (selectingStart) "选择起点" else "选择终点",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Fen.colors.inkSoft,
                     )
-                    Spacer(Modifier.width(2.dp))
-                    Icon(
-                        imageVector = if (showMonthPanel) {
-                            Icons.Rounded.ExpandLess
-                        } else {
-                            Icons.Rounded.ExpandMore
-                        },
-                        contentDescription = if (showMonthPanel) "收起月份选择" else "展开月份选择",
-                        tint = Fen.colors.inkSoft,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                CircleAction(
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = "下个月",
-                    onClick = {
-                        cursorMonth = cursorMonth.plusMonths(1)
-                        pickerYear = cursorMonth.year
-                    },
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = if (selectingStart) "选择起点" else "选择终点",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Fen.colors.inkSoft,
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            AnimatedContent(
-                targetState = showMonthPanel,
-                transitionSpec = {
-                    fadeIn(tween(160)) togetherWith fadeOut(tween(110))
                 },
-                label = "month-panel",
-            ) { panel ->
-                if (panel) {
-                    MonthJumpPanel(
-                        year = pickerYear,
-                        cursorMonth = cursorMonth,
-                        today = today,
-                        onYearChange = { pickerYear = it },
-                        onPick = { month ->
-                            cursorMonth = YearMonth.of(pickerYear, month)
-                            showMonthPanel = false
-                        },
-                    )
-                } else {
-                    Column {
-                        Row(Modifier.fillMaxWidth()) {
-                            listOf("一", "二", "三", "四", "五", "六", "日").forEach { day ->
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = day,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Fen.colors.inkSoft,
-                                    )
-                                }
+            ) {
+                Column {
+                    Row(Modifier.fillMaxWidth()) {
+                        listOf("一", "二", "三", "四", "五", "六", "日").forEach { day ->
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = day,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Fen.colors.inkSoft,
+                                )
                             }
                         }
-
-                        Spacer(Modifier.height(4.dp))
-
-                        RangeCalendarGrid(
-                            month = cursorMonth,
-                            start = start,
-                            end = end,
-                            onSelect = { date ->
-                                if (selectingStart) {
-                                    start = date
-                                    end = date
-                                    selectingStart = false
-                                } else if (date < start) {
-                                    start = date
-                                    end = date
-                                    selectingStart = false
-                                } else {
-                                    end = date
-                                    selectingStart = true
-                                }
-                            },
-                        )
                     }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    RangeCalendarGrid(
+                        month = cursorMonth,
+                        start = start,
+                        end = end,
+                        onSelect = { date ->
+                            if (selectingStart) {
+                                start = date
+                                end = date
+                                selectingStart = false
+                            } else if (date < start) {
+                                start = date
+                                end = date
+                                selectingStart = false
+                            } else {
+                                end = date
+                                selectingStart = true
+                            }
+                        },
+                    )
                 }
             }
 
@@ -301,85 +222,6 @@ private fun QuickRange(label: String, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
                 color = Fen.colors.inkSoft,
             )
-        }
-    }
-}
-
-private const val MIN_PICKER_YEAR = 1970
-
-/** 年/月快速跳转面板：选年份后点月份，直接定位到该月。 */
-@Composable
-private fun MonthJumpPanel(
-    year: Int,
-    cursorMonth: YearMonth,
-    today: LocalDate,
-    onYearChange: (Int) -> Unit,
-    onPick: (Int) -> Unit,
-) {
-    val activeText = if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
-    val currentMonth = YearMonth.from(today)
-    Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircleAction(
-                icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                contentDescription = "上一年",
-                onClick = { if (year > MIN_PICKER_YEAR) onYearChange(year - 1) },
-                tint = if (year > MIN_PICKER_YEAR) Fen.colors.inkSoft else Fen.colors.inkFaint,
-            )
-            Text(
-                text = "${year}年",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-            CircleAction(
-                icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "下一年",
-                onClick = { if (year < currentMonth.year) onYearChange(year + 1) },
-                tint = if (year < currentMonth.year) Fen.colors.inkSoft else Fen.colors.inkFaint,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        repeat(4) { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                repeat(3) { col ->
-                    val month = row * 3 + col + 1
-                    val target = YearMonth.of(year, month)
-                    val selected = target == cursorMonth
-                    val future = target > currentMonth
-                    Surface(
-                        onClick = { onPick(month) },
-                        enabled = !future,
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selected) Fen.colors.ink else Fen.colors.surfaceMuted,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "${month}月",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = if (selected || target == currentMonth) {
-                                    FontWeight.SemiBold
-                                } else {
-                                    FontWeight.Normal
-                                },
-                                color = when {
-                                    selected -> activeText
-                                    future -> Fen.colors.inkFaint
-                                    else -> Fen.colors.inkSoft
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            if (row < 3) Spacer(Modifier.height(10.dp))
         }
     }
 }

@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fen.ui.theme.Fen
-import app.fen.util.label
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -85,48 +81,35 @@ fun DateTimePickerSheet(
 
             Spacer(Modifier.height(18.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleAction(
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = "上一月",
-                    onClick = { cursorMonth = cursorMonth.minusMonths(1) },
-                )
-                Text(
-                    text = cursorMonth.label(),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                CircleAction(
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = "下一月",
-                    onClick = { cursorMonth = cursorMonth.plusMonths(1) },
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(Modifier.fillMaxWidth()) {
-                listOf("一", "二", "三", "四", "五", "六", "日").forEach { day ->
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = day,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Fen.colors.inkSoft,
-                        )
+            CalendarNavigator(
+                month = cursorMonth,
+                onMonthChange = { cursorMonth = it },
+            ) {
+                Column {
+                    Row(Modifier.fillMaxWidth()) {
+                        listOf("一", "二", "三", "四", "五", "六", "日").forEach { day ->
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = day,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Fen.colors.inkSoft,
+                                )
+                            }
+                        }
                     }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    CalendarGrid(
+                        month = cursorMonth,
+                        selected = selectedDate,
+                        onSelect = { date ->
+                            selectedDate = date
+                            if (YearMonth.from(date) != cursorMonth) cursorMonth = YearMonth.from(date)
+                        },
+                    )
                 }
             }
-
-            Spacer(Modifier.height(4.dp))
-
-            CalendarGrid(
-                month = cursorMonth,
-                selected = selectedDate,
-                onSelect = { date ->
-                    selectedDate = date
-                    if (YearMonth.from(date) != cursorMonth) cursorMonth = YearMonth.from(date)
-                },
-            )
 
             Spacer(Modifier.height(20.dp))
 
