@@ -50,6 +50,9 @@ sealed interface CloudProbe {
     data object Idle : CloudProbe
     data object Checking : CloudProbe
     data class Ready(val hasRemote: Boolean) : CloudProbe
+    /** 目录不存在。可以现场建出来，也可以去网盘里建好再检查。 */
+    data object Missing : CloudProbe
+    data object Creating : CloudProbe
     data class Failed(val message: String) : CloudProbe
 }
 
@@ -342,13 +345,30 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         _cloudEnableError.value = null
         _cloudProbe.value = CloudProbe.Checking
         viewModelScope.launch(Dispatchers.IO) {
-            val result = syncEngine.probe(config, webDavPassword)
+            _cloudProbe.value = probeState(config, webDavPassword)
+        }
+    }
+
+    /** 用户确认创建目录：逐级建好后再自动检查一次。 */
+    fun createCloudDirectory(config: WebDavConfig, webDavPassword: String) {
+        _cloudEnableError.value = null
+        _cloudProbe.value = CloudProbe.Creating
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = syncEngine.createDirectory(config, webDavPassword)
             _cloudProbe.value = result.fold(
-                onSuccess = { CloudProbe.Ready(it.hasRemote) },
-                onFailure = { CloudProbe.Failed(it.message ?: "检查失败") },
+                onSuccess = { probeState(config, webDavPassword) },
+                onFailure = { CloudProbe.Failed(it.message ?: "创建目录失败") },
             )
         }
     }
+
+    private suspend fun probeState(config: WebDavConfig, webDavPassword: String): CloudProbe =
+        syncEngine.probe(config, webDavPassword).fold(
+            onSuccess = {
+                if (it.directoryMissing) CloudProbe.Missing else CloudProbe.Ready(it.hasRemote)
+            },
+            onFailure = { CloudProbe.Failed(it.message ?: "检查失败") },
+        )
 
     fun resetCloudProbe() {
         _cloudProbe.value = CloudProbe.Idle

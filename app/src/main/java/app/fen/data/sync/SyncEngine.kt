@@ -43,6 +43,8 @@ data class CloudSyncState(
 /** 检查 WebDAV 目录的结果。 */
 data class CloudProbeInfo(
     val hasRemote: Boolean,
+    /** 用户填的目录还不存在：可以让他点一下，现场逐级建出来。 */
+    val directoryMissing: Boolean = false,
 )
 
 enum class SyncOverride {
@@ -134,12 +136,30 @@ class SyncEngine(
                 Writability.READ_ONLY -> return Result.failure(
                     IllegalArgumentException("这个目录只能读，不能写。请换一个可写的子文件夹。")
                 )
-                Writability.MISSING -> return Result.failure(
-                    IllegalArgumentException("目录不存在。请先在网盘里创建它，再填它的地址。")
-                )
+                // 不在这里替用户建：先让界面问一句，免得拼错的地址被静默建成新目录。
+                Writability.MISSING ->
+                    return Result.success(CloudProbeInfo(hasRemote = false, directoryMissing = true))
                 Writability.WRITABLE, Writability.UNKNOWN -> Unit
             }
             Result.success(CloudProbeInfo(hasRemote = store.stat().exists))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** 用户在「目录不存在」上点了创建：逐级 MKCOL 建出来，再让界面重新检查。 */
+    suspend fun createDirectory(
+        config: WebDavConfig,
+        webDavPassword: String,
+    ): Result<Unit> {
+        return try {
+            val store = storeFactory(config.copy(password = webDavPassword))
+            if (!store.ensureDirectory()) {
+                return Result.failure(
+                    IllegalArgumentException("这个地址不是目录，没法创建。请填一个以 / 结尾的目录地址。")
+                )
+            }
+            Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -177,7 +197,7 @@ class SyncEngine(
                     IllegalArgumentException("这个目录只能读，不能写。请换一个可写的子文件夹。")
                 )
                 Writability.MISSING -> return Result.failure(
-                    IllegalArgumentException("目录不存在。请先在网盘里创建它，再填它的地址。")
+                    IllegalArgumentException("目录不存在。请先检查目录并创建它。")
                 )
                 Writability.WRITABLE, Writability.UNKNOWN -> Unit
             }

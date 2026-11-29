@@ -78,6 +78,7 @@ fun BackupScreen(
     cloudProbe: CloudProbe,
     cloudEnableError: String?,
     onCheckCloud: (WebDavConfig, String) -> Unit,
+    onCreateCloudDirectory: (WebDavConfig, String) -> Unit,
     onResetCloudProbe: () -> Unit,
     onClearCloudError: () -> Unit,
     onEnableCloud: (WebDavConfig, String, String) -> Unit,
@@ -218,6 +219,7 @@ fun BackupScreen(
             connecting = cloudState.connecting,
             enableError = cloudEnableError,
             onCheck = onCheckCloud,
+            onCreateDirectory = onCreateCloudDirectory,
             onReset = {
                 onResetCloudProbe()
                 onClearCloudError()
@@ -291,6 +293,7 @@ private fun CloudConfigSheet(
     connecting: Boolean,
     enableError: String?,
     onCheck: (WebDavConfig, String) -> Unit,
+    onCreateDirectory: (WebDavConfig, String) -> Unit,
     onReset: () -> Unit,
     onEnable: (WebDavConfig, String, String) -> Unit,
     onDismiss: () -> Unit,
@@ -336,7 +339,7 @@ private fun CloudConfigSheet(
                 },
                 label = { Text("WebDAV 目录") },
                 placeholder = { Text("https://dav.example.com/fen") },
-                supportingText = { Text("目录需要已存在且可写。") },
+                supportingText = { Text("目录需要可写；不存在时可以在这里创建。") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -390,6 +393,16 @@ private fun CloudConfigSheet(
                     "正在检查目录…",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Fen.colors.inkSoft,
+                )
+                CloudProbe.Creating -> Text(
+                    "正在创建目录…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Fen.colors.inkSoft,
+                )
+                CloudProbe.Missing -> Text(
+                    "目录还不存在。可以在这里创建，也可以先去网盘里建好再检查。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ErrorColor,
                 )
                 is CloudProbe.Failed -> Text(
                     probe.message,
@@ -488,15 +501,24 @@ private fun CloudConfigSheet(
                 ) {
                     Text(if (connecting) "正在连接…" else "开启并上传")
                 }
+                probe is CloudProbe.Missing -> Button(
+                    onClick = { onCreateDirectory(config, password) },
+                    enabled = !connecting,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("创建这个目录")
+                }
                 else -> Button(
                     onClick = { onCheck(config, password) },
                     enabled = !connecting &&
                         probe !is CloudProbe.Checking &&
+                        probe !is CloudProbe.Creating &&
                         endpoint.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         when {
+                            probe is CloudProbe.Creating -> "正在创建目录…"
                             probe is CloudProbe.Checking -> "正在检查…"
                             else -> "检查目录"
                         }

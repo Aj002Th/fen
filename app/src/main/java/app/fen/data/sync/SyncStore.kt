@@ -24,7 +24,10 @@ sealed interface UploadResult {
 enum class Writability {
     WRITABLE,
     READ_ONLY,
-    /** 目录不存在。要求用户先建好，避免把账同步到一个拼错的新目录里。 */
+    /**
+     * 目录不存在。不静默创建：先让用户确认，避免把账同步到一个拼错的新目录里。
+     * 确认后由 [SyncStore.ensureDirectory] 现场建出来。
+     */
     MISSING,
     UNKNOWN,
 }
@@ -51,4 +54,10 @@ interface SyncStore {
 
     /** 开启同步前先问一次目录能不能写，避免「开启成功、同步 404」。 */
     suspend fun checkWritable(): Writability = Writability.UNKNOWN
+
+    /**
+     * 逐级创建目录（WebDAV 用 MKCOL）。只在用户明确确认后调用。
+     * 返回 false 表示这个地址不是目录，没法创建。
+     */
+    suspend fun ensureDirectory(): Boolean = false
 }

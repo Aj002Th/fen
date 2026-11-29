@@ -545,6 +545,7 @@ private fun FenContent(
                             cloudProbe = cloudProbe,
                             cloudEnableError = cloudEnableError,
                             onCheckCloud = viewModel::checkCloud,
+                            onCreateCloudDirectory = viewModel::createCloudDirectory,
                             onResetCloudProbe = viewModel::resetCloudProbe,
                             onClearCloudError = viewModel::clearCloudError,
                             onEnableCloud = viewModel::enableCloudSync,
