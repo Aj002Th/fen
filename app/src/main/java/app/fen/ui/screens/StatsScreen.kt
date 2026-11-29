@@ -337,8 +337,6 @@ private fun PeriodBar(
                 onClick = onPrev,
                 tint = Fen.colors.ink,
             )
-        } else {
-            Spacer(Modifier.width(40.dp))
         }
         Row(
             modifier = Modifier
@@ -377,7 +375,7 @@ private fun PeriodBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     autoSize = TextAutoSize.StepBased(
-                        minFontSize = 15.sp,
+                        minFontSize = 12.sp,
                         maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
                     ),
                 )
@@ -399,8 +397,6 @@ private fun PeriodBar(
                 onClick = { if (canNext) onNext() },
                 tint = if (canNext) Fen.colors.ink else Fen.colors.inkFaint,
             )
-        } else {
-            Spacer(Modifier.width(40.dp))
         }
     }
 }
