@@ -197,6 +197,8 @@ private fun YearGrid(
     val years = (minYear..maxYear).toList()
     val nowYear = YearMonth.now().year
     val state = rememberLazyGridState()
+    val rows = (years.size + GRID_COLUMNS - 1) / GRID_COLUMNS
+    val gridHeight = (minOf(rows, 6) * 48 - 4).dp
 
     LaunchedEffect(Unit) {
         val row = (selectedYear - minYear).coerceAtLeast(0) / GRID_COLUMNS
@@ -206,7 +208,7 @@ private fun YearGrid(
     LazyVerticalGrid(
         columns = GridCells.Fixed(GRID_COLUMNS),
         state = state,
-        modifier = Modifier.fillMaxWidth().height(264.dp),
+        modifier = Modifier.fillMaxWidth().height(gridHeight),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

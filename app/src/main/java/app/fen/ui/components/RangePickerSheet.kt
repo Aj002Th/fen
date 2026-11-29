@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.fen.ui.theme.Fen
 import java.time.LocalDate
 import java.time.YearMonth
@@ -51,10 +54,10 @@ fun StatsRangePickerSheet(
     onConfirm: (LocalDate, LocalDate) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var start by remember { mutableStateOf(initialStart) }
-    var end by remember { mutableStateOf(initialEnd) }
+    var start by remember { mutableStateOf(minOf(initialStart, initialEnd)) }
+    var end by remember { mutableStateOf(maxOf(initialStart, initialEnd)) }
     var editingEnd by remember { mutableStateOf(true) }
-    var cursorMonth by remember { mutableStateOf(YearMonth.from(initialEnd)) }
+    var cursorMonth by remember { mutableStateOf(YearMonth.from(maxOf(initialStart, initialEnd))) }
     var focusKey by remember { mutableStateOf(0) }
     val today = LocalDate.now()
 
@@ -69,9 +72,11 @@ fun StatsRangePickerSheet(
 
     fun applyDate(date: LocalDate) {
         if (editingEnd) {
+            // 结束不能早于开始；更早的日期在日历上也不可选
+            if (date < start) return
             end = date
-            if (end < start) start = end
         } else {
+            // 开始晚于结束时，结束跟着后移，保持区间合法
             start = date
             if (end < start) end = start
             editingEnd = true
@@ -93,11 +98,10 @@ fun StatsRangePickerSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            val crossYear = start.year != end.year
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DateField(
                     label = "开始",
-                    dateLabel = dateFieldLabel(start, crossYear),
+                    dateLabel = dateFieldLabel(start),
                     active = !editingEnd,
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -108,7 +112,7 @@ fun StatsRangePickerSheet(
                 )
                 DateField(
                     label = "结束",
-                    dateLabel = dateFieldLabel(end, crossYear),
+                    dateLabel = dateFieldLabel(end),
                     active = editingEnd,
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -150,6 +154,7 @@ fun StatsRangePickerSheet(
                 month = cursorMonth,
                 onMonthChange = { cursorMonth = it },
                 maxMonth = YearMonth.from(today),
+                minMonth = if (editingEnd) YearMonth.from(start) else null,
                 resetKey = focusKey,
             ) {
                 Column {
@@ -171,6 +176,7 @@ fun StatsRangePickerSheet(
                         month = cursorMonth,
                         start = start,
                         end = end,
+                        minSelectable = if (editingEnd) start else null,
                         onSelect = { applyDate(it) },
                     )
                 }
@@ -212,12 +218,8 @@ fun StatsRangePickerSheet(
     }
 }
 
-private fun dateFieldLabel(date: LocalDate, crossYear: Boolean): String =
-    if (crossYear) {
-        "${date.year}/${date.monthValue}/${date.dayOfMonth}"
-    } else {
-        "${date.monthValue}月${date.dayOfMonth}日"
-    }
+private fun dateFieldLabel(date: LocalDate): String =
+    "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
 
 @Composable
 private fun DateField(
@@ -245,6 +247,12 @@ private fun DateField(
             text = dateLabel,
             style = MaterialTheme.typography.titleMedium,
             color = if (active) activeText else Fen.colors.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 12.sp,
+                maxFontSize = MaterialTheme.typography.titleMedium.fontSize,
+            ),
         )
     }
 }
@@ -272,6 +280,7 @@ private fun RangeCalendarGrid(
     month: YearMonth,
     start: LocalDate,
     end: LocalDate,
+    minSelectable: LocalDate?,
     onSelect: (LocalDate) -> Unit,
 ) {
     val firstDay = month.atDay(1)
@@ -290,7 +299,7 @@ private fun RangeCalendarGrid(
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         if (dayNumber in 1..days) {
                             val date = month.atDay(dayNumber)
-                            val future = date > today
+                            val disabled = date > today || (minSelectable != null && date < minSelectable)
                             val inRange = date >= start && date <= end
                             val isEdge = date == start || date == end
                             Box(
@@ -301,11 +310,11 @@ private fun RangeCalendarGrid(
                                     .background(
                                         when {
                                             isEdge -> Fen.colors.ink
-                                            inRange && !future -> Fen.colors.surfaceMuted
+                                            inRange && !disabled -> Fen.colors.surfaceMuted
                                             else -> Color.Transparent
                                         }
                                     )
-                                    .clickable(enabled = !future) { onSelect(date) },
+                                    .clickable(enabled = !disabled) { onSelect(date) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -313,7 +322,7 @@ private fun RangeCalendarGrid(
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = if (isEdge || date == today) FontWeight.SemiBold else FontWeight.Normal,
                                     color = when {
-                                        future -> Fen.colors.inkFaint
+                                        disabled -> Fen.colors.inkFaint
                                         isEdge -> activeText
                                         date == today -> Fen.colors.ink
                                         inRange -> Fen.colors.ink
