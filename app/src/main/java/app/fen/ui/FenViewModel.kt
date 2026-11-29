@@ -49,7 +49,11 @@ import java.util.UUID
 sealed interface CloudProbe {
     data object Idle : CloudProbe
     data object Checking : CloudProbe
-    data class Ready(val hasRemote: Boolean) : CloudProbe
+    data class Ready(
+        val hasRemote: Boolean,
+        /** 刚刚由用户点「创建目录」建出来，界面给一个明确的成功反馈。 */
+        val justCreated: Boolean = false,
+    ) : CloudProbe
     /** 目录不存在。可以现场建出来，也可以去网盘里建好再检查。 */
     data object Missing : CloudProbe
     data object Creating : CloudProbe
@@ -356,16 +360,24 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val result = syncEngine.createDirectory(config, webDavPassword)
             _cloudProbe.value = result.fold(
-                onSuccess = { probeState(config, webDavPassword) },
+                onSuccess = { probeState(config, webDavPassword, justCreated = true) },
                 onFailure = { CloudProbe.Failed(it.message ?: "创建目录失败") },
             )
         }
     }
 
-    private suspend fun probeState(config: WebDavConfig, webDavPassword: String): CloudProbe =
+    private suspend fun probeState(
+        config: WebDavConfig,
+        webDavPassword: String,
+        justCreated: Boolean = false,
+    ): CloudProbe =
         syncEngine.probe(config, webDavPassword).fold(
             onSuccess = {
-                if (it.directoryMissing) CloudProbe.Missing else CloudProbe.Ready(it.hasRemote)
+                if (it.directoryMissing) {
+                    CloudProbe.Missing
+                } else {
+                    CloudProbe.Ready(hasRemote = it.hasRemote, justCreated = justCreated)
+                }
             },
             onFailure = { CloudProbe.Failed(it.message ?: "检查失败") },
         )
