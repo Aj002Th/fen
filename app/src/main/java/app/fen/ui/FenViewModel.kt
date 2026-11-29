@@ -317,8 +317,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteCategoryWithTransactions(category: app.fen.data.Category) =
         repository.deleteCategoryWithTransactions(category.id)
 
-    fun categoryUsage(categoryId: String): Int = repository.transactionCount(categoryId)
-
     fun seedDemoData(count: Int = 400) {
         repository.seedDemoData(count)
     }

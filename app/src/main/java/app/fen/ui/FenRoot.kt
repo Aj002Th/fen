@@ -519,7 +519,6 @@ private fun FenContent(
                             onDeleteWithTransactions = { category ->
                                 viewModel.deleteCategoryWithTransactions(category)
                             },
-                            countFor = { id -> viewModel.categoryUsage(id) },
                         )
                     }
                 }

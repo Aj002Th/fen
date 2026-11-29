@@ -83,7 +83,6 @@ fun CategoryManagerScreen(
     onDelete: (Category) -> Unit,
     onMerge: (Category, Category) -> Unit,
     onDeleteWithTransactions: (Category) -> Unit,
-    countFor: (String) -> Int,
 ) {
     var editorTarget by remember { mutableStateOf<Category?>(null) }
     var editorType by remember { mutableStateOf(TxType.EXPENSE) }
@@ -96,6 +95,14 @@ fun CategoryManagerScreen(
     val density = LocalDensity.current
     val rowHeight = 60.dp
     val rowHeightPx = with(density) { rowHeight.toPx() }
+    val usage = remember(snapshot) {
+        snapshot.transactions
+            .mapNotNull { it.categoryId }
+            .groupingBy { it }
+            .eachCount()
+    }
+
+    fun countFor(categoryId: String) = usage[categoryId] ?: 0
 
     fun openNew(type: TxType) {
         editorTarget = null
@@ -153,6 +160,7 @@ fun CategoryManagerScreen(
                             key(category.id) {
                                 DraggableCategoryRow(
                                     category = category,
+                                    count = countFor(category.id),
                                     index = index,
                                     lastIndex = items.lastIndex,
                                     dragging = draggedId == category.id,
@@ -434,6 +442,7 @@ private fun <T> List<T>.move(from: Int, to: Int): List<T> {
 @Composable
 private fun DraggableCategoryRow(
     category: Category,
+    count: Int,
     index: Int,
     lastIndex: Int,
     dragging: Boolean,
@@ -511,6 +520,12 @@ private fun DraggableCategoryRow(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
+            Text(
+                text = "$count 条",
+                style = MaterialTheme.typography.labelMedium,
+                color = Fen.colors.inkSoft,
+            )
+            Spacer(Modifier.size(6.dp))
             Icon(
                 Icons.Rounded.ChevronRight,
                 contentDescription = null,
