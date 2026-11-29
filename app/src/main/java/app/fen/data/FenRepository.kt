@@ -157,8 +157,6 @@ class FenRepository(
         }
     }
 
-    fun transactionCount(categoryId: String): Int = db.countTransactions(categoryId)
-
     fun nextCategoryOrder(): Int = db.nextCategoryOrder()
 
     /** 写入一次导入（分类 + 流水 + 批次），单事务完成。 */
