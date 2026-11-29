@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.fen.data.CategoryStat
 import app.fen.data.Snapshot
 import app.fen.data.StatsBoardConfig
@@ -364,7 +366,7 @@ private fun PeriodBar(
                     }
                 },
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
                 label = "period",
             ) { text ->
                 Text(
@@ -374,6 +376,10 @@ private fun PeriodBar(
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 15.sp,
+                        maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                    ),
                 )
             }
             if (onClick != null) {
