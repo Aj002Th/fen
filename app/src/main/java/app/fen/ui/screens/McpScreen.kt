@@ -169,7 +169,7 @@ fun McpScreen(
     ) {
         FenTopBar(title = "本地 MCP", onBack = onBack)
 
-        SectionLabel("1. 开启服务", modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+        SectionLabel("服务", modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -196,7 +196,7 @@ fun McpScreen(
             }
         }
 
-        SectionLabel("2. 添加到 AI 客户端", modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+        SectionLabel("AI 客户端", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp))
         SectionCard {
             Text(
                 "复制后发给 AI 助手，让它帮你配置",
@@ -231,7 +231,7 @@ fun McpScreen(
             )
         }
 
-        SectionLabel("3. 测试", modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+        SectionLabel("连接测试", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp))
         SectionCard {
             WideButton(
                 text = if (selfTesting) "测试中…" else "本机自测",

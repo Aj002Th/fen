@@ -408,7 +408,11 @@ fun SearchScreen(
                         tint = Color(category?.color ?: CategoryStyle.neutral),
                         type = tx.type,
                         amount = tx.amount,
-                        onClick = { onEdit(tx) },
+                        onClick = {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                            onEdit(tx)
+                        },
                         onLongClick = { pendingDelete = tx },
                     )
                 }

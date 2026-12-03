@@ -67,6 +67,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -207,6 +209,8 @@ private fun FenContent(
     val updateViewModel: UpdateViewModel = viewModel()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -349,6 +353,9 @@ private fun FenContent(
 
     LaunchedEffect(showAdd, draftBill, batchEditIndex) {
         if (showAdd || draftBill != null || batchEditIndex != null) {
+            // 从搜索页/备注框进入记账层时先收键盘，避免 IME 把底部按钮挤扁。
+            focusManager.clearFocus()
+            keyboard?.hide()
             addOffset.animateTo(0f, fenFloat)
         }
     }
@@ -511,7 +518,11 @@ private fun FenContent(
                 composable("data") {
                     FenPage {
                         DataManagementScreen(
+                            transactionCount = snapshot.transactions.size,
+                            categoryCount = snapshot.categories.size,
                             batchCount = batches.size,
+                            lastImportAt = batches.maxOfOrNull { it.createdAt },
+                            cloudState = cloudSync,
                             onBack = { navController.popBackStack() },
                             onOpenImport = { navController.navigate("import") },
                             onOpenExport = { navController.navigate("export") },
