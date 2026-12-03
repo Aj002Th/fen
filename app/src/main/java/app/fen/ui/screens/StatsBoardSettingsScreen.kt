@@ -57,7 +57,13 @@ import app.fen.ui.components.CircleAction
 import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
+import app.fen.ui.components.FenTopBar
+import app.fen.ui.components.FenCard
+import app.fen.ui.components.FenSwitch
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenAccent
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
 
 @Composable
 fun StatsBoardSettingsScreen(
@@ -78,23 +84,13 @@ fun StatsBoardSettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(
+            start = FenSpacing.screenH,
+            end = FenSpacing.screenH,
+            bottom = FenSpacing.screenBottom,
+        ),
     ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircleAction(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    onClick = onBack,
-                    tint = Fen.colors.ink,
-                )
-                Spacer(Modifier.size(10.dp))
-                Text("统计看板", style = MaterialTheme.typography.headlineLarge)
-            }
-        }
+        item { FenTopBar(title = "统计看板", onBack = onBack) }
 
         item {
             Text(
@@ -107,11 +103,7 @@ fun StatsBoardSettingsScreen(
 
         item { SectionLabel("显示与顺序", modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) }
         item {
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Fen.colors.surface,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            FenCard {
                 Column {
                     config.order.forEachIndexed { index, section ->
                         key(section.key) {
@@ -157,13 +149,9 @@ fun StatsBoardSettingsScreen(
             }
         }
 
-        item { SectionLabel("明细选项", modifier = Modifier.padding(top = 20.dp, bottom = 8.dp)) }
+        item { SectionLabel("明细选项", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp)) }
         item {
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Fen.colors.surface,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            FenCard {
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -193,13 +181,9 @@ fun StatsBoardSettingsScreen(
                                 color = Fen.colors.inkSoft,
                             )
                         }
-                        Switch(
+                        FenSwitch(
                             checked = config.summaryShowEmpty,
                             onCheckedChange = onSummaryShowEmpty,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = if (Fen.colors.isDark) Color(0xFF15171B) else Color.White,
-                                checkedTrackColor = Fen.colors.ink,
-                            ),
                         )
                     }
                 }
@@ -231,7 +215,7 @@ fun StatsBoardSettingsScreen(
     if (showResetConfirm) {
         FenConfirmDialog(
             icon = Icons.Outlined.RestartAlt,
-            iconTint = Color(0xFF3E8BF2),
+            iconTint = FenAccent.blue,
             title = "恢复默认看板？",
             message = "会恢复默认顺序、全部显示，并把排行数量改回 5、汇总表恢复隐藏无记录行。",
             confirmText = "恢复",
@@ -271,10 +255,10 @@ private fun DraggableSectionRow(
             .then(
                 if (dragging) {
                     Modifier
-                        .shadow(12.dp, RoundedCornerShape(12.dp))
-                        .clip(RoundedCornerShape(12.dp))
+                        .shadow(12.dp, RoundedCornerShape(FenRadius.chip))
+                        .clip(RoundedCornerShape(FenRadius.chip))
                         .background(Fen.colors.surface)
-                        .border(1.dp, Fen.colors.divider, RoundedCornerShape(12.dp))
+                        .border(1.dp, Fen.colors.divider, RoundedCornerShape(FenRadius.chip))
                 } else {
                     Modifier
                 }
@@ -324,13 +308,9 @@ private fun DraggableSectionRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Switch(
+            FenSwitch(
                 checked = visible,
                 onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = if (Fen.colors.isDark) Color(0xFF15171B) else Color.White,
-                    checkedTrackColor = Fen.colors.ink,
-                ),
             )
         }
         if (index < lastIndex) {
@@ -349,7 +329,7 @@ private fun DraggableSectionRow(
 private fun LimitChips(current: Int, onChange: (Int) -> Unit) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(FenRadius.chipInner))
             .background(Fen.colors.surfaceMuted)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -358,7 +338,7 @@ private fun LimitChips(current: Int, onChange: (Int) -> Unit) {
             val active = current == value
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(FenRadius.micro))
                     .background(if (active) Fen.colors.surface else Color.Transparent)
                     .clickable { onChange(value) }
                     .padding(horizontal = 8.dp, vertical = 4.dp),

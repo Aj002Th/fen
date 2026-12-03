@@ -7,24 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,9 +35,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fen.mcp.audit.CallRecord
 import app.fen.mcp.audit.auditJsonl
 import app.fen.ui.McpViewModel
-import app.fen.ui.components.CircleAction
 import app.fen.ui.components.EmptyState
+import app.fen.ui.components.FenButton
+import app.fen.ui.components.FenCard
+import app.fen.ui.components.FenChip
+import app.fen.ui.components.FenConfirmDialog
+import app.fen.ui.components.FenDialog
+import app.fen.ui.components.FenTextAction
+import app.fen.ui.components.FenTopBar
+import app.fen.ui.components.FenTextTone
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -79,32 +82,25 @@ fun McpLogScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircleAction(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "返回",
-                onClick = onBack,
-                tint = Fen.colors.ink,
-            )
-            Spacer(Modifier.size(10.dp))
-            Text("调用记录", style = MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { export(context, calls) }) { Text("导出", color = Fen.colors.link) }
-            TextButton(onClick = { showClear = true }) { Text("清空", color = Fen.colors.expense) }
-        }
+        FenTopBar(
+            title = "调用记录",
+            onBack = onBack,
+            modifier = Modifier.padding(horizontal = FenSpacing.screenH),
+            actions = {
+                FenTextAction("导出", { export(context, calls) }, tone = FenTextTone.Link)
+                FenTextAction("清空", { showClear = true }, tone = FenTextTone.Danger)
+            },
+        )
 
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = FenSpacing.screenH),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             LogFilter.values().forEach { option ->
-                FilterChip(
+                FenChip(
+                    label = option.label,
                     selected = filter == option,
                     onClick = { filter = option },
-                    label = { Text(option.label) },
                 )
             }
         }
@@ -114,16 +110,18 @@ fun McpLogScreen(
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp,
+                contentPadding = PaddingValues(
+                    start = FenSpacing.screenH,
+                    end = FenSpacing.screenH,
+                    top = 12.dp,
+                    bottom = 24.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(visible, key = { "${it.tsMs}-${it.requestId}" }) { call ->
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Fen.colors.surface,
-                        modifier = Modifier.fillMaxWidth().clickable { selected = call },
+                    FenCard(
+                        radius = FenRadius.tile,
+                        modifier = Modifier.clickable { selected = call },
                     ) {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,7 +137,8 @@ fun McpLogScreen(
                                 )
                             }
                             Text(
-                                "${call.clientName ?: call.clientIp} · ${call.durationMs}ms · ${call.era.removePrefix("MODERN_").removePrefix("LEGACY_")}",
+                                "${call.clientName ?: call.clientIp} · ${call.durationMs}ms · " +
+                                    call.era.removePrefix("MODERN_").removePrefix("LEGACY_"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Fen.colors.inkSoft,
                             )
@@ -159,19 +158,31 @@ fun McpLogScreen(
     }
 
     selected?.let { call ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(call.tool ?: call.method) },
-            text = {
-                Column {
+        FenDialog(
+            onDismiss = { selected = null },
+            title = call.tool ?: call.method,
+            actions = {
+                FenButton("关闭", { selected = null }, modifier = Modifier.fillMaxWidth())
+            },
+            content = {
+                Column(Modifier.fillMaxWidth()) {
                     Text("客户端：${call.clientName ?: "-"} ${call.clientVersion ?: ""}")
                     Text("IP：${call.clientIp}")
                     Text("协议：${call.era} / ${call.protocolVersion ?: "-"}")
                     Text("耗时：${call.durationMs}ms · 状态：${call.httpStatus}")
-                    Text("参数：${call.argsSummary ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "参数：${call.argsSummary ?: "-"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Fen.colors.inkSoft,
+                    )
                     call.batchId?.let { batch ->
-                        Text("批次：$batch", style = MaterialTheme.typography.bodySmall)
-                        TextButton(
+                        Text(
+                            "批次：$batch",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Fen.colors.inkSoft,
+                        )
+                        FenTextAction(
+                            text = "撤销这一批",
                             onClick = {
                                 scope.launch {
                                     val result = viewModel.undo(batch)
@@ -180,30 +191,27 @@ fun McpLogScreen(
                                     viewModel.refreshCalls()
                                 }
                             },
-                        ) { Text("撤销这一批", color = Fen.colors.expense) }
+                            tone = FenTextTone.Danger,
+                        )
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { selected = null }) { Text("关闭") }
             },
         )
     }
 
     if (showClear) {
-        AlertDialog(
-            onDismissRequest = { showClear = false },
-            title = { Text("清空调用记录？") },
-            text = { Text("只清空本地审计流水，不影响账本数据。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.clearLog()
-                    showClear = false
-                }) { Text("清空", color = Fen.colors.expense) }
+        FenConfirmDialog(
+            icon = Icons.Outlined.DeleteSweep,
+            iconTint = Fen.colors.expense,
+            title = "清空调用记录？",
+            message = "只清空本地审计流水，不影响账本数据。",
+            confirmText = "清空",
+            destructive = true,
+            onConfirm = {
+                viewModel.clearLog()
+                showClear = false
             },
-            dismissButton = {
-                TextButton(onClick = { showClear = false }) { Text("取消") }
-            },
+            onDismiss = { showClear = false },
         )
     }
 }

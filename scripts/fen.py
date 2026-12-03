@@ -528,6 +528,18 @@ class Session:
             time.sleep(0.5)
         raise RuntimeError(f"等待文本「{text}」超时")
 
+    def scroll_to(self, text: str, max_swipes: int = 3, exact: bool = True) -> bool:
+        """先找当前屏，找不到就向上滚动；设置这类长页面不再依赖屏幕高度。"""
+        for _ in range(max_swipes + 1):
+            try:
+                if self.find(text, exact=exact):
+                    return True
+            except RuntimeError:
+                pass
+            self.shell("input", "swipe", "540", "1900", "540", "900", "250")
+            time.sleep(0.6)
+        return self.wait_text(text, timeout=3.0, exact=exact)
+
     def shot(self, name: str) -> Path:
         remote = "/sdcard/_acceptance.png"
         local = self.out_dir / name
@@ -643,14 +655,14 @@ def cmd_accept(args: argparse.Namespace) -> int:
     def settings() -> str:
         session.tap("设置")
         session.wait_text("主题", timeout=10)
-        session.wait_text("关于", timeout=5)
+        session.scroll_to("关于")
         session.shot("08-settings.png")
         return ""
 
     check("设置页结构", settings)
 
     def back_home() -> str:
-        session.tap("返回")
+        session.shell("input", "keyevent", "4")
         session.wait_text("明细", timeout=10)
         return ""
 

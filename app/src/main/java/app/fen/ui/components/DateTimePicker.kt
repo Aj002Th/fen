@@ -15,14 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +31,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSize
+import app.fen.ui.theme.FenSpacing
+import app.fen.ui.theme.money
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -44,27 +44,19 @@ import java.time.YearMonth
  * 自绘的日期 + 时间选择器，替代系统 / M3 默认弹窗。
  * 结构：月份导航 → 日历网格 → 时间调节 → 快捷时间 → 取消/确定。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateTimePickerSheet(
     initial: LocalDateTime,
     onDismiss: () -> Unit,
     onConfirm: (LocalDateTime) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var cursorMonth by remember { mutableStateOf(YearMonth.from(initial)) }
     var selectedDate by remember { mutableStateOf(initial.toLocalDate()) }
     var hour by remember { mutableStateOf(initial.hour) }
     var minute by remember { mutableStateOf(initial.minute) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Fen.colors.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Fen.colors.inkFaint) },
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+    FenSheet(onDismiss = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = FenSpacing.screenH).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "选择时间",
@@ -157,34 +149,19 @@ fun DateTimePickerSheet(
             Spacer(Modifier.height(20.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
+                FenButton(
+                    text = "取消",
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Fen.colors.surfaceMuted,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            "取消",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Fen.colors.inkSoft,
-                        )
-                    }
-                }
-                Surface(
+                    modifier = Modifier.weight(1f),
+                    tone = FenButtonTone.Secondary,
+                    height = FenSize.actionCompact,
+                )
+                FenButton(
+                    text = "确定",
                     onClick = { onConfirm(LocalDateTime.of(selectedDate, LocalTime.of(hour, minute))) },
-                    modifier = Modifier.weight(1.4f).height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Fen.colors.ink,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            "确定",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (Fen.colors.isDark) Color(0xFF15171B) else Color.White,
-                        )
-                    }
-                }
+                    modifier = Modifier.weight(1.4f),
+                    height = FenSize.actionCompact,
+                )
             }
         }
     }
@@ -227,7 +204,7 @@ private fun CalendarGrid(month: YearMonth, selected: LocalDate, onSelect: (Local
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = if (active || today) FontWeight.SemiBold else FontWeight.Normal,
                                     color = when {
-                                        active -> if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
+                                        active -> Fen.colors.onInk
                                         else -> Fen.colors.ink
                                     },
                                 )
@@ -247,7 +224,7 @@ private fun TimeSpinner(value: Int, label: String, onChange: (Int) -> Unit) {
             SpinnerButton("−") { onChange(value - 1) }
             Text(
                 text = "%02d".format(value),
-                style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.displayMedium.money(),
                 color = Fen.colors.ink,
                 modifier = Modifier.width(72.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -283,20 +260,13 @@ private fun SpinnerButton(text: String, onClick: () -> Unit) {
 
 @Composable
 private fun RowScope.QuickTime(label: String, onClick: () -> Unit) {
-    Surface(
+    FenChip(
+        label = label,
+        selected = false,
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = Fen.colors.surfaceMuted,
+        container = Fen.colors.surfaceMuted,
         modifier = Modifier.weight(1f).height(34.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = Fen.colors.inkSoft,
-            )
-        }
-    }
+    )
 }
 
 

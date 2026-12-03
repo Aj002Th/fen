@@ -1,9 +1,7 @@
 package app.fen.ui.screens
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,14 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.fen.data.CategoryStyle
 import app.fen.data.Snapshot
 import app.fen.data.Tx
 import app.fen.data.TxType
@@ -50,21 +44,26 @@ import app.fen.data.totals
 import app.fen.ui.components.AmountText
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.EmptyState
+import app.fen.ui.components.FenCard
+import app.fen.ui.components.DayHeader
 import app.fen.ui.components.FenConfirmDialog
-import app.fen.ui.components.IconBadge
 import app.fen.ui.components.MonthBar
 import app.fen.ui.components.PageHeader
 import app.fen.ui.components.RowDivider
+import app.fen.ui.components.SearchEntry
 import app.fen.ui.components.SectionLabel
+import app.fen.ui.components.TransactionRow
 import app.fen.ui.icons.categoryIcon
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
+import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.label
 import app.fen.util.timeLabel
 import java.time.LocalDate
 import java.time.YearMonth
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BillsScreen(
     snapshot: Snapshot,
@@ -87,7 +86,7 @@ fun BillsScreen(
     Column(Modifier.fillMaxSize()) {
         PageHeader(
             title = "明细",
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(horizontal = FenSpacing.screenH),
             actions = {
                 CircleAction(
                     icon = Icons.Outlined.Settings,
@@ -98,36 +97,21 @@ fun BillsScreen(
             },
         )
 
-        Surface(
+        SearchEntry(
+            text = "搜索备注、分类或金额",
             onClick = onOpenSearch,
-            shape = RoundedCornerShape(14.dp),
-            color = Fen.colors.surfaceMuted,
-            modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(44.dp),
-        ) {
-            Row(
-                Modifier.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.Search,
-                    contentDescription = null,
-                    tint = Fen.colors.inkSoft,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.size(8.dp))
-                Text(
-                    "搜索备注、分类或金额",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Fen.colors.inkFaint,
-                )
-            }
-        }
+            modifier = Modifier.padding(horizontal = FenSpacing.screenH),
+        )
 
         Spacer(Modifier.height(14.dp))
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(
+                start = FenSpacing.screenH,
+                end = FenSpacing.screenH,
+                bottom = FenSpacing.screenBottomWithBar,
+            ),
         ) {
             item {
                 MonthBar(
@@ -139,7 +123,7 @@ fun BillsScreen(
                             Box(
                                 Modifier
                                     .height(34.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(FenRadius.chip))
                                     .background(Fen.colors.surface)
                                     .clickable(onClick = onToday)
                                     .padding(horizontal = 14.dp),
@@ -184,23 +168,19 @@ fun BillsScreen(
                     DayHeader(group.date, group.totals.expense, group.totals.income)
                 }
                 item(key = "card-${group.date}") {
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = Fen.colors.surface,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    FenCard {
                         Column(Modifier.padding(vertical = 4.dp)) {
                             group.items.forEachIndexed { index, tx ->
                                 val category = tx.categoryId?.let { categories[it] }
                                 TransactionRow(
-                                    tx = tx,
                                     categoryName = category?.name ?: "未分类",
+                                    subtitle = tx.note.ifBlank { tx.occurredAt.timeLabel() },
                                     icon = categoryIcon(category?.icon),
-                                    color = Color(category?.color ?: 0xFF7C8794),
-                                    modifier = Modifier.combinedClickable(
-                                        onClick = { onEdit(tx) },
-                                        onLongClick = { pendingDelete = tx },
-                                    ),
+                                    tint = Color(category?.color ?: CategoryStyle.neutral),
+                                    type = tx.type,
+                                    amount = tx.amount,
+                                    onClick = { onEdit(tx) },
+                                    onLongClick = { pendingDelete = tx },
                                 )
                                 if (index != group.items.lastIndex) {
                                     RowDivider(startInset = 70.dp)
@@ -221,6 +201,7 @@ fun BillsScreen(
             title = "删除这笔记录？",
             message = "删除后无法恢复。",
             confirmText = "删除",
+            destructive = true,
             onConfirm = {
                 onDelete(tx)
                 pendingDelete = null
@@ -264,30 +245,27 @@ private fun SummaryCard(page: Int, expense: Long, income: Long) {
         1 -> "本月收入" to income
         else -> "本月结余" to net
     }
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = Fen.colors.surface,
-        modifier = Modifier.fillMaxWidth(),
+    FenCard(
+        radius = FenRadius.card,
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
     ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = Fen.colors.inkSoft,
-            )
-            Spacer(Modifier.height(2.dp))
-            AmountText(
-                amount = value,
-                style = MaterialTheme.typography.displayLarge,
-                color = Fen.colors.ink,
-                prefix = "¥",
-            )
-            Spacer(Modifier.height(10.dp))
-            when (page) {
-                0 -> MetricRow(listOf("收入" to income, "结余" to net))
-                1 -> MetricRow(listOf("支出" to expense, "结余" to net))
-                else -> MetricRow(listOf("支出" to expense, "收入" to income))
-            }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = Fen.colors.inkSoft,
+        )
+        Spacer(Modifier.height(2.dp))
+        AmountText(
+            amount = value,
+            style = MaterialTheme.typography.displayLarge,
+            color = Fen.colors.ink,
+            prefix = "¥",
+        )
+        Spacer(Modifier.height(10.dp))
+        when (page) {
+            0 -> MetricRow(listOf("收入" to income, "结余" to net))
+            1 -> MetricRow(listOf("支出" to expense, "结余" to net))
+            else -> MetricRow(listOf("支出" to expense, "收入" to income))
         }
     }
 }
@@ -304,95 +282,10 @@ private fun MetricRow(items: List<Pair<String, Long>>) {
                 )
                 Text(
                     text = formatMoney(value),
-                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.titleMedium.money(),
                     color = Fen.colors.ink,
                 )
             }
         }
     }
 }
-
-@Composable
-private fun DayHeader(date: LocalDate, expense: Long, income: Long) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = date.label(),
-            style = MaterialTheme.typography.labelLarge,
-            color = Fen.colors.inkSoft,
-        )
-        Spacer(Modifier.weight(1f))
-        if (expense > 0) {
-            Text(
-                text = "支出 ${formatMoney(expense)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = Fen.colors.inkSoft,
-            )
-        }
-        if (expense > 0 && income > 0) {
-            Text(
-                text = "  ·  ",
-                style = MaterialTheme.typography.labelMedium,
-                color = Fen.colors.inkFaint,
-            )
-        }
-        if (income > 0) {
-            Text(
-                text = "收入 ${formatMoney(income)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = Fen.colors.inkSoft,
-            )
-        }
-    }
-}
-
-@Composable
-private fun TransactionRow(
-    tx: Tx,
-    categoryName: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconBadge(icon = icon, color = color, size = 40.dp, iconSize = 20.dp)
-        Spacer(Modifier.size(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = categoryName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-            )
-            Text(
-                text = tx.note.ifBlank { tx.occurredAt.timeLabel() },
-                style = MaterialTheme.typography.bodyMedium,
-                color = Fen.colors.inkSoft,
-                maxLines = 1,
-            )
-        }
-        Spacer(Modifier.size(8.dp))
-        Text(
-            text = when (tx.type) {
-                TxType.EXPENSE -> "-${formatMoney(tx.amount)}"
-                TxType.INCOME -> "+${formatMoney(tx.amount)}"
-            },
-            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-            color = when (tx.type) {
-                TxType.EXPENSE -> Fen.colors.expense
-                TxType.INCOME -> Fen.colors.income
-            },
-        )
-    }
-}
-
-
-
-

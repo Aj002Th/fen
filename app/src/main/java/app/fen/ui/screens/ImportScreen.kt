@@ -89,12 +89,24 @@ import app.fen.data.exchange.UNCATEGORIZED_NAME
 import app.fen.ui.ImportStage
 import app.fen.ui.ImportUiState
 import app.fen.ui.components.CircleAction
+import app.fen.ui.components.FenButton
+import app.fen.ui.components.FenButtonTone
+import app.fen.ui.components.FenCard
 import app.fen.ui.components.FenConfirmDialog
+import app.fen.ui.components.FenDialog
+import app.fen.ui.components.FenTextAction
+import app.fen.ui.components.FenTopBar
+import app.fen.ui.components.FenTextTone
 import app.fen.ui.components.FenInfoDialog
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.components.Segmented
+import app.fen.ui.components.FenSheet
+import app.fen.ui.components.FenSwitch
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenAccent
+import app.fen.ui.theme.FenSpacing
+import app.fen.ui.theme.FenRadius
 import app.fen.util.formatMoney
 import java.time.Instant
 import java.time.ZoneId
@@ -147,37 +159,27 @@ fun ImportScreen(
     BackHandler { back() }
 
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircleAction(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "返回",
-                onClick = { back() },
-                tint = Fen.colors.ink,
-            )
-            Spacer(Modifier.size(10.dp))
-            Text(
-                text = when {
-                    state.stage == ImportStage.READY && state.mapping -> "调整分类"
-                    state.stage == ImportStage.READY || state.stage == ImportStage.PARSING ->
-                        if (state.source.isBackup) "恢复预览" else "导入预览"
-                    state.source.isBackup -> "恢复备份"
-                    else -> "账单导入"
-                },
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.weight(1f),
-            )
-            if (!state.source.isBackup) {
-                CircleAction(
-                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                    contentDescription = "导入说明",
-                    onClick = { showHelp = true },
-                    tint = Fen.colors.inkSoft,
-                )
-            }
-        }
+        FenTopBar(
+            title = when {
+                state.stage == ImportStage.READY && state.mapping -> "调整分类"
+                state.stage == ImportStage.READY || state.stage == ImportStage.PARSING ->
+                    if (state.source.isBackup) "恢复预览" else "导入预览"
+                state.source.isBackup -> "恢复备份"
+                else -> "账单导入"
+            },
+            onBack = { back() },
+            modifier = Modifier.padding(horizontal = FenSpacing.screenH),
+            actions = {
+                if (!state.source.isBackup) {
+                    CircleAction(
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                        contentDescription = "导入说明",
+                        onClick = { showHelp = true },
+                        tint = Fen.colors.inkSoft,
+                    )
+                }
+            },
+        )
 
         when (state.stage) {
             ImportStage.IDLE -> SetupContent(
@@ -241,7 +243,7 @@ fun ImportScreen(
     if (showHelp) {
         FenInfoDialog(
             icon = Icons.AutoMirrored.Outlined.HelpOutline,
-            iconTint = Color(0xFF3E8BF2),
+            iconTint = FenAccent.blue,
             title = "导入说明",
             message = "自动识别：按表头判断格式，大多数情况够用。\n\n" +
                 "通用表格：只依赖表头（日期、金额、分类或类型），不要求列顺序。\n\n" +
@@ -276,7 +278,7 @@ fun ImportScreen(
     if (confirmRestore) {
         FenConfirmDialog(
             icon = Icons.Outlined.Restore,
-            iconTint = Color(0xFF8B6CF2),
+            iconTint = FenAccent.purple,
             title = "恢复这个备份？",
             message = "会先清空当前所有分类和流水，再写回备份内容。此操作不可撤销。",
             confirmText = "恢复",
@@ -331,11 +333,7 @@ private fun SetupContent(
                     SectionLabel("按步骤操作", modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
                 }
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = Fen.colors.surface,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    FenCard(modifier = Modifier.fillMaxWidth()) {
                         StepRow(
                             label = "选择备份文件",
                             value = state.fileName.ifBlank { "点此选择" },
@@ -353,11 +351,7 @@ private fun SetupContent(
                     )
                 }
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = Fen.colors.surface,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    FenCard(modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             QuickAction(
                                 title = "导入记录",
@@ -385,11 +379,7 @@ private fun SetupContent(
                 }
 
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = Fen.colors.surface,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    FenCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
                             StepRow(
                                 label = "选择数据文件",
@@ -423,10 +413,9 @@ private fun SetupContent(
             }
         }
 
-        ActionButton(
-            label = if (state.pickedUri == null) "请先选择文件" else "解析",
+        FenButton(
+            text = if (state.pickedUri == null) "请先选择文件" else "解析",
             onClick = onParse,
-            color = Fen.colors.ink,
             enabled = state.pickedUri != null,
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
         )
@@ -443,7 +432,7 @@ private fun QuickAction(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(FenRadius.tile),
         color = Fen.colors.surfaceMuted,
         modifier = modifier.height(52.dp),
     ) {
@@ -455,7 +444,7 @@ private fun QuickAction(
             Icon(icon, contentDescription = null, tint = Fen.colors.inkSoft, modifier = Modifier.size(18.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, color = Fen.colors.ink)
             if (badge != null) {
-                Surface(shape = RoundedCornerShape(8.dp), color = Fen.colors.ink) {
+                Surface(shape = RoundedCornerShape(FenRadius.micro), color = Fen.colors.ink) {
                     Text(
                         badge,
                         style = MaterialTheme.typography.labelMedium,
@@ -523,16 +512,12 @@ private fun ImportSourceSheet(
     onDismiss: () -> Unit,
     onPick: (ImportSource) -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Fen.colors.surface,
-    ) {
+    FenSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text(
                 "导入来源",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = FenSpacing.screenH, vertical = 12.dp),
             )
             LazyColumn(Modifier.heightIn(max = 560.dp)) {
                 items(ImportSource.pickerOrder, key = { it.name }) { source ->
@@ -540,7 +525,7 @@ private fun ImportSourceSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onPick(source) }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                            .padding(horizontal = FenSpacing.screenH, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconBadge(
@@ -593,20 +578,20 @@ private fun sourceIcon(source: ImportSource): ImageVector = when (source) {
 }
 
 private fun sourceTint(source: ImportSource): Color = when (source) {
-    ImportSource.AUTO -> Color(0xFF7C8794)
-    ImportSource.FEN_CSV -> Color(0xFF17A467)
-    ImportSource.WECHAT -> Color(0xFF07C160)
-    ImportSource.ALIPAY -> Color(0xFF1677FF)
-    ImportSource.JD -> Color(0xFFE1251B)
-    ImportSource.MEITUAN -> Color(0xFFFFB300)
-    ImportSource.ICOST -> Color(0xFF21B8C7)
-    ImportSource.SHAYU -> Color(0xFF3E8BF2)
-    ImportSource.YIMU -> Color(0xFF2E9E5B)
-    ImportSource.MUMU -> Color(0xFF4CAF50)
-    ImportSource.QIANJI -> Color(0xFF2468F2)
-    ImportSource.TUANTUAN -> Color(0xFFF2A93E)
-    ImportSource.GENERIC -> Color(0xFF7C8794)
-    ImportSource.FEN_JSON -> Color(0xFF8B6CF2)
+    ImportSource.AUTO -> FenAccent.gray
+    ImportSource.FEN_CSV -> FenAccent.green
+    ImportSource.WECHAT -> FenAccent.wechat
+    ImportSource.ALIPAY -> FenAccent.alipay
+    ImportSource.JD -> FenAccent.jd
+    ImportSource.MEITUAN -> FenAccent.meituan
+    ImportSource.ICOST -> FenAccent.cyan
+    ImportSource.SHAYU -> FenAccent.blue
+    ImportSource.YIMU -> FenAccent.yimu
+    ImportSource.MUMU -> FenAccent.mumu
+    ImportSource.QIANJI -> FenAccent.qianji
+    ImportSource.TUANTUAN -> FenAccent.amber
+    ImportSource.GENERIC -> FenAccent.gray
+    ImportSource.FEN_JSON -> FenAccent.purple
 }
 
 /* ------------------------------- 解析结果 ------------------------------- */
@@ -638,7 +623,7 @@ private fun ErrorState(message: String, onBack: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Surface(shape = RoundedCornerShape(22.dp), color = Fen.colors.surface) {
+        FenCard {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     Icons.Outlined.ErrorOutline,
@@ -649,7 +634,7 @@ private fun ErrorState(message: String, onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(18.dp))
-                ActionButton("返回", onClick = onBack, color = Fen.colors.surfaceMuted, textColor = Fen.colors.ink)
+                FenButton("返回", onClick = onBack, tone = FenButtonTone.Secondary)
             }
         }
     }
@@ -667,7 +652,7 @@ private fun BackupReady(
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
-                Surface(shape = RoundedCornerShape(22.dp), color = Fen.colors.surface, modifier = Modifier.fillMaxWidth()) {
+                FenCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp)) {
                         Text(fileName, style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(10.dp))
@@ -688,8 +673,8 @@ private fun BackupReady(
             }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionButton("返回", onClick = onCancel, color = Fen.colors.surfaceMuted, textColor = Fen.colors.ink, modifier = Modifier.weight(1f))
-            ActionButton("恢复备份", onClick = onRestore, color = Fen.colors.expense, modifier = Modifier.weight(1.6f))
+            FenButton("返回", onClick = onCancel, tone = FenButtonTone.Secondary, modifier = Modifier.weight(1f))
+            FenButton("恢复备份", onClick = onRestore, tone = FenButtonTone.Destructive, modifier = Modifier.weight(1.6f))
         }
     }
 }
@@ -715,7 +700,7 @@ private fun Overview(
             }
 
             item {
-                Surface(shape = RoundedCornerShape(22.dp), color = Fen.colors.surface, modifier = Modifier.fillMaxWidth()) {
+                FenCard(modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(vertical = 16.dp, horizontal = 18.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text("支出", style = MaterialTheme.typography.labelMedium, color = Fen.colors.inkSoft)
@@ -770,19 +755,20 @@ private fun Overview(
                         title = "提示",
                         body = warning,
                         modifier = Modifier.padding(top = 10.dp),
-                        color = Color(0xFFF2A93E),
+                        color = FenAccent.amber,
                     )
                 }
             }
 
             if (session.skipped.isNotEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
+                    FenCard(
+                        radius = FenRadius.tile,
                         color = Fen.colors.surfaceMuted,
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        modifier = Modifier.padding(top = 12.dp),
+                        contentPadding = PaddingValues(14.dp),
                     ) {
-                        Column(Modifier.padding(14.dp)) {
+                        Column {
                             Text("跳过的行", style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(6.dp))
                             session.skipped.take(3).forEach { row ->
@@ -841,8 +827,11 @@ private fun Overview(
             if (session.duplicateCount > 0) {
                 item {
                     Spacer(Modifier.height(16.dp))
-                    Surface(shape = RoundedCornerShape(18.dp), color = Fen.colors.surface, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FenCard(
+                        radius = FenRadius.tile,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("跳过完全相同的记录", style = MaterialTheme.typography.titleMedium)
                                 Text(
@@ -851,7 +840,7 @@ private fun Overview(
                                     color = Fen.colors.inkSoft,
                                 )
                             }
-                            Switch(checked = state.skipDuplicates, onCheckedChange = onSetSkipDuplicates)
+                            FenSwitch(checked = state.skipDuplicates, onCheckedChange = onSetSkipDuplicates)
                         }
                     }
                 }
@@ -859,11 +848,10 @@ private fun Overview(
         }
 
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionButton("返回", onClick = onCancel, color = Fen.colors.surfaceMuted, textColor = Fen.colors.ink, modifier = Modifier.weight(1f))
-            ActionButton(
-                "调整分类（${session.mappings.size}）",
+            FenButton("返回", onClick = onCancel, tone = FenButtonTone.Secondary, modifier = Modifier.weight(1f))
+            FenButton(
+                text = "调整分类（${session.mappings.size}）",
                 onClick = onNext,
-                color = Fen.colors.ink,
                 modifier = Modifier.weight(1.8f),
                 enabled = session.records.isNotEmpty(),
             )
@@ -893,10 +881,10 @@ private fun MappingList(
             modifier = Modifier.padding(bottom = 10.dp),
         )
         if (creatable > 0) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
+            FenCard(
+                radius = FenRadius.tile,
                 color = Fen.colors.surfaceMuted,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                modifier = Modifier.padding(bottom = 10.dp),
             ) {
                 Column(
                     Modifier
@@ -917,13 +905,13 @@ private fun MappingList(
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             items(session.mappings, key = { "${it.type}-${it.source}" }) { mapping ->
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Fen.colors.surface,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                FenCard(
+                    radius = FenRadius.tile,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                 ) {
                     Row(
-                        Modifier.clickable { onEdit(mapping) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                        Modifier.clickable { onEdit(mapping) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -956,8 +944,8 @@ private fun MappingList(
             }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionButton("返回", onClick = onBack, color = Fen.colors.surfaceMuted, textColor = Fen.colors.ink, modifier = Modifier.weight(1f))
-            ActionButton("开始导入", onClick = onConfirm, color = Fen.colors.ink, modifier = Modifier.weight(1.6f))
+            FenButton("返回", onClick = onBack, tone = FenButtonTone.Secondary, modifier = Modifier.weight(1f))
+            FenButton("开始导入", onClick = onConfirm, modifier = Modifier.weight(1.6f))
         }
     }
 }
@@ -969,14 +957,13 @@ private fun MappingDialog(
     onDismiss: () -> Unit,
     onPick: (MappingTarget) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        containerColor = Fen.colors.surface,
-        titleContentColor = Fen.colors.ink,
-        textContentColor = Fen.colors.inkSoft,
-        title = { Text("「${mapping.source}」归到哪一类？") },
-        text = {
+    FenDialog(
+        onDismiss = onDismiss,
+        title = "「${mapping.source}」归到哪一类？",
+        actions = {
+            FenButton("关闭", onDismiss, modifier = Modifier.fillMaxWidth())
+        },
+        content = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(
                     "${mapping.type.label()} · ${mapping.count} 笔 · ¥${formatMoney(mapping.amount)}",
@@ -1016,9 +1003,6 @@ private fun MappingDialog(
                         ) { onPick(MappingTarget(MappingKind.EXISTING, categoryId = category.id)) }
                     }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
         },
     )
 }
@@ -1113,14 +1097,13 @@ private fun DoneState(
             )
         }
         Spacer(Modifier.height(26.dp))
-        ActionButton("完成", onClick = onDone, color = Fen.colors.ink, modifier = Modifier.fillMaxWidth())
+        FenButton("完成", onClick = onDone, modifier = Modifier.fillMaxWidth())
         if (!undone && outcome?.batchId != null) {
             Spacer(Modifier.height(10.dp))
-            ActionButton(
-                "撤销这次导入",
+            FenButton(
+                text = "撤销这次导入",
                 onClick = onUndo,
-                color = Fen.colors.surfaceMuted,
-                textColor = Fen.colors.expense,
+                tone = FenButtonTone.SecondaryDanger,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -1129,7 +1112,7 @@ private fun DoneState(
 
 @Composable
 private fun StatChip(text: String) {
-    Surface(shape = RoundedCornerShape(10.dp), color = Fen.colors.surfaceMuted) {
+    Surface(shape = RoundedCornerShape(FenRadius.chipInner), color = Fen.colors.surfaceMuted) {
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
@@ -1144,9 +1127,9 @@ private fun WarningCard(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
-    color: Color = Color(0xFFF2A93E),
+    color: Color = FenAccent.amber,
 ) {
-    Surface(shape = RoundedCornerShape(18.dp), color = color.copy(alpha = 0.12f), modifier = modifier.fillMaxWidth()) {
+    FenCard(radius = FenRadius.tile, color = color.copy(alpha = 0.12f), modifier = modifier) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
             Icon(
                 Icons.Outlined.WarningAmber,
@@ -1171,30 +1154,6 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
-@Composable
-private fun ActionButton(
-    label: String,
-    onClick: () -> Unit,
-    color: Color,
-    textColor: Color = Color.White,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Box(
-        modifier = modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (enabled) color else Fen.colors.surfaceMuted)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (enabled) textColor else Fen.colors.inkFaint,
-        )
-    }
-}
 
 @Composable
 private fun targetLabel(target: MappingTarget, categories: List<Category>): String = when (target.kind) {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fen.mcp.McpServerState
@@ -64,7 +67,20 @@ import app.fen.ui.McpViewModel
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
+import app.fen.ui.components.FenTopBar
+import app.fen.ui.components.FenButton
+import app.fen.ui.components.FenButtonTone
+import app.fen.ui.components.FenCard
+import app.fen.ui.components.FenConfirmDialog
+import app.fen.ui.components.FenRow
+import app.fen.ui.components.FenSheet
+import app.fen.ui.components.FenSwitch
+import app.fen.ui.components.FenTextAction
+import app.fen.ui.components.FenTextTone
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
+import app.fen.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -151,19 +167,7 @@ fun McpScreen(
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 36.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircleAction(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "返回",
-                onClick = onBack,
-                tint = Fen.colors.ink,
-            )
-            Spacer(Modifier.size(10.dp))
-            Text("本地 MCP", style = MaterialTheme.typography.headlineLarge)
-        }
+        FenTopBar(title = "本地 MCP", onBack = onBack)
 
         SectionLabel("1. 开启服务", modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
         SectionCard {
@@ -176,7 +180,7 @@ fun McpScreen(
                         color = Fen.colors.inkSoft,
                     )
                 }
-                Switch(
+                FenSwitch(
                     checked = state is McpServerState.Running,
                     onCheckedChange = { enabled ->
                         if (enabled) startWithPermission() else viewModel.stop()
@@ -184,9 +188,11 @@ fun McpScreen(
                 )
             }
             if (Build.VERSION.SDK_INT >= 37 && !localOnly && !localNetworkGranted) {
-                TextButton(onClick = { startWithPermission() }) {
-                    Text("授予本地网络权限", color = Fen.colors.link)
-                }
+                FenTextAction(
+                    text = "授予本地网络权限",
+                    onClick = { startWithPermission() },
+                    tone = FenTextTone.Link,
+                )
             }
         }
 
@@ -342,21 +348,20 @@ fun McpScreen(
     }
 
     if (showReset) {
-        AlertDialog(
-            onDismissRequest = { showReset = false },
-            title = { Text("重置 token？") },
-            text = { Text("所有已配置的客户端会立即断开，需要用新 token 重新配置。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.resetToken()
-                    token = viewModel.token()
-                    showReset = false
-                    Toast.makeText(context, "已重置", Toast.LENGTH_SHORT).show()
-                }) { Text("重置", color = Fen.colors.expense) }
+        FenConfirmDialog(
+            icon = Icons.Outlined.RestartAlt,
+            iconTint = Fen.colors.expense,
+            title = "重置 token？",
+            message = "所有已配置的客户端会立即断开，需要用新 token 重新配置。",
+            confirmText = "重置",
+            destructive = true,
+            onConfirm = {
+                viewModel.resetToken()
+                token = viewModel.token()
+                showReset = false
+                Toast.makeText(context, "已重置", Toast.LENGTH_SHORT).show()
             },
-            dismissButton = {
-                TextButton(onClick = { showReset = false }) { Text("取消") }
-            },
+            onDismiss = { showReset = false },
         )
     }
 
@@ -444,24 +449,12 @@ fun McpScreen(
 
 @Composable
 private fun SectionCard(content: @Composable () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Fen.colors.surface,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp)) { content() }
-    }
+    FenCard(contentPadding = PaddingValues(16.dp)) { content() }
 }
 
 @Composable
 private fun PreferenceCard(content: @Composable () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Fen.colors.surface,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp)) { content() }
-    }
+    FenCard { content() }
 }
 
 @Composable
@@ -471,19 +464,14 @@ private fun WideButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Fen.colors.surfaceMuted,
-        modifier = modifier.clickable(enabled = enabled, onClick = onClick),
-    ) {
-        Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (enabled) Fen.colors.ink else Fen.colors.inkFaint,
-            )
-        }
-    }
+    FenButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        tone = FenButtonTone.Secondary,
+        height = 44.dp,
+    )
 }
 
 @Composable
@@ -503,9 +491,9 @@ private fun InfoRow(
             Text(label, style = MaterialTheme.typography.titleSmall)
             Text(value, style = MaterialTheme.typography.bodyMedium, color = Fen.colors.inkSoft)
         }
-        TextButton(onClick = onAction) { Text(action, color = Fen.colors.link) }
+        FenTextAction(action, onAction, tone = FenTextTone.Link)
         if (secondaryAction != null && onSecondary != null) {
-            TextButton(onClick = onSecondary) { Text(secondaryAction, color = Fen.colors.link) }
+            FenTextAction(secondaryAction, onSecondary, tone = FenTextTone.Link)
         }
     }
 }
@@ -518,14 +506,14 @@ private fun PreferenceSwitch(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Fen.colors.inkSoft)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        FenSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -536,19 +524,16 @@ private fun PreferenceValue(
     value: String,
     onClick: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Fen.colors.inkSoft)
-        }
-        if (value.isNotEmpty()) {
-            Text(value, style = MaterialTheme.typography.bodyMedium, color = Fen.colors.inkSoft)
-        }
-        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Fen.colors.inkFaint, modifier = Modifier.size(18.dp))
-    }
+    FenRow(
+        title = title,
+        subtitle = subtitle,
+        onClick = onClick,
+        trailing = {
+            if (value.isNotEmpty()) {
+                Text(value, style = MaterialTheme.typography.bodyMedium, color = Fen.colors.inkSoft)
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -561,18 +546,11 @@ private fun OptionSheet(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Fen.colors.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Fen.colors.inkFaint) },
-    ) {
+    FenSheet(onDismiss = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = FenSpacing.screenH)
                 .padding(bottom = 24.dp),
         ) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
@@ -584,7 +562,7 @@ private fun OptionSheet(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(FenRadius.tile))
                         .background(if (active) Fen.colors.surfaceMuted else Color.Transparent)
                         .clickable { onSelect(value) }
                         .padding(horizontal = 14.dp, vertical = 14.dp),
@@ -607,12 +585,11 @@ private fun OptionSheet(
                 }
                 Spacer(Modifier.size(4.dp))
             }
-            TextButton(
+            FenTextAction(
+                text = "取消",
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("取消", color = Fen.colors.inkSoft)
-            }
+            )
         }
     }
 }
@@ -624,18 +601,11 @@ private fun FaqSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Fen.colors.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Fen.colors.inkFaint) },
-    ) {
+    FenSheet(onDismiss = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = FenSpacing.screenH)
                 .padding(bottom = 24.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
@@ -660,7 +630,8 @@ private fun FaqSheet(
             )
             FaqItem(
                 "息屏后连不上",
-                "HyperOS 可能冻结后台。到系统设置把 Fen·feat-mcp 的省电策略设为“无限制”，并允许后台运行。",
+                "HyperOS 可能冻结后台。到系统设置把 " + stringResource(R.string.app_name) +
+                    " 的省电策略设为“无限制”，并允许后台运行。",
             )
             Spacer(Modifier.size(8.dp))
             WideButton("复制接口说明", Modifier.fillMaxWidth()) {

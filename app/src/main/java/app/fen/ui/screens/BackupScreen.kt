@@ -62,18 +62,25 @@ import androidx.compose.ui.unit.dp
 import app.fen.data.sync.CloudSyncState
 import app.fen.data.sync.WebDavConfig
 import app.fen.ui.CloudProbe
-import app.fen.ui.components.CircleAction
-import app.fen.ui.components.DataRow
+import app.fen.ui.components.FenButton
+import app.fen.ui.components.FenButtonTone
+import app.fen.ui.components.FenCard
 import app.fen.ui.components.FenConfirmDialog
+import app.fen.ui.components.FenRow
+import app.fen.ui.components.FenSheet
+import app.fen.ui.components.FenTextAction
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
+import app.fen.ui.components.FenTopBar
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenAccent
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val ErrorColor = Color(0xFFF2583E)
 
 @Composable
 fun BackupScreen(
@@ -109,74 +116,64 @@ fun BackupScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(
+            start = FenSpacing.screenH,
+            end = FenSpacing.screenH,
+            bottom = FenSpacing.screenBottom,
+        ),
     ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircleAction(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    onClick = onBack,
-                    tint = Fen.colors.ink,
-                )
-                Spacer(Modifier.size(10.dp))
-                Text("备份", style = MaterialTheme.typography.headlineLarge)
-            }
-        }
+        item { FenTopBar(title = "备份", onBack = onBack) }
 
         item { SectionLabel("完整备份（JSON）", modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) }
         item {
-            Surface(shape = RoundedCornerShape(22.dp), color = Fen.colors.surface, modifier = Modifier.fillMaxWidth()) {
+            FenCard {
                 Column {
-                    DataRow(
+                    FenRow(
                         title = "导出完整备份",
                         subtitle = "保留分类图标、颜色、id 与精确时间",
                         icon = Icons.Outlined.Upload,
-                        tint = Color(0xFF17A467),
+                        tint = FenAccent.green,
                         onClick = { jsonExport.launch(stamped("fen-backup", "json")) },
                     )
                     RowDivider(startInset = 64.dp)
-                    DataRow(
+                    FenRow(
                         title = "恢复完整备份",
                         subtitle = "从 JSON 还原（会覆盖当前全部数据）",
                         icon = Icons.Outlined.Restore,
-                        tint = Color(0xFF8B6CF2),
+                        tint = FenAccent.purple,
                         onClick = onRestore,
                     )
                 }
             }
         }
 
-        item { SectionLabel("云端同步", modifier = Modifier.padding(top = 20.dp, bottom = 8.dp)) }
+        item { SectionLabel("云端同步", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp)) }
         item {
-            Surface(shape = RoundedCornerShape(22.dp), color = Fen.colors.surface, modifier = Modifier.fillMaxWidth()) {
+            FenCard {
                 Column {
                     when {
                         cloudState.connecting -> CloudConnectingRow()
-                        !cloudState.enabled -> DataRow(
+                        !cloudState.enabled -> FenRow(
                             title = "开启云端同步",
                             subtitle = "用你自己的 WebDAV 存一份加密账本",
                             icon = Icons.Outlined.CloudUpload,
-                            tint = Color(0xFF3E8BF2),
+                            tint = FenAccent.blue,
                             onClick = { showConfig = true },
                         )
                         else -> {
-                            DataRow(
+                            FenRow(
                                 title = "立即同步",
                                 subtitle = cloudStatusText(cloudState),
                                 icon = Icons.Outlined.Sync,
-                                tint = Color(0xFF3E8BF2),
+                                tint = FenAccent.blue,
                                 onClick = onSyncNow,
                             )
                             RowDivider(startInset = 64.dp)
-                            DataRow(
+                            FenRow(
                                 title = "关闭云端同步",
                                 subtitle = "本机账本保留，不再上传",
                                 icon = Icons.Outlined.CloudOff,
-                                tint = Color(0xFFF2583E),
+                                tint = FenAccent.red,
                                 onClick = { showDisableConfirm = true },
                             )
                         }
@@ -187,17 +184,16 @@ fun BackupScreen(
 
         cloudState.blocked?.let { blocked ->
             item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Fen.colors.surface,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                FenCard(
+                    modifier = Modifier.padding(top = 12.dp),
+                    contentPadding = PaddingValues(16.dp),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(
                                 imageVector = Icons.Outlined.Cloud,
                                 contentDescription = null,
-                                tint = Color(0xFFF2A93E),
+                                tint = FenAccent.amber,
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(Modifier.size(8.dp))
@@ -210,8 +206,8 @@ fun BackupScreen(
                             color = Fen.colors.inkSoft,
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = onUseRemote) { Text("改用云端") }
-                            TextButton(onClick = onForceUpload) { Text("仍要上传") }
+                            FenTextAction("改用云端", onUseRemote)
+                            FenTextAction("仍要上传", onForceUpload, tone = app.fen.ui.components.FenTextTone.Danger)
                         }
                     }
                 }
@@ -242,10 +238,11 @@ fun BackupScreen(
     if (showDisableConfirm) {
         FenConfirmDialog(
             icon = Icons.Outlined.CloudOff,
-            iconTint = Color(0xFFF2583E),
+            iconTint = FenAccent.red,
             title = "关闭云端同步？",
             message = "本机账本仍然保留，云端那份也不会被删除；但不再自动上传，下次开启需要重新输入同步密码。",
             confirmText = "关闭同步",
+            destructive = true,
             onConfirm = {
                 showDisableConfirm = false
                 onDisableCloud()
@@ -278,7 +275,7 @@ private fun CloudConnectingRow() {
         CircularProgressIndicator(
             modifier = Modifier.size(18.dp),
             strokeWidth = 2.dp,
-            color = Color(0xFF3E8BF2),
+            color = FenAccent.blue,
         )
         Spacer(Modifier.size(14.dp))
         Column {
@@ -323,17 +320,13 @@ private fun CloudConfigSheet(
         allowInsecure = allowInsecure,
     )
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Fen.colors.surface,
-    ) {
+    FenSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = FenSpacing.screenH)
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -403,14 +396,14 @@ private fun CloudConfigSheet(
 
             when (probe) {
                 CloudProbe.Checking -> CloudStatusCard(
-                    tint = Fen.colors.link,
+                    tint = FenAccent.blue,
                     title = "正在检查目录…",
                     message = "确认目录存在、可写，顺便看看云端有没有账本。",
                     loading = true,
                 )
                 CloudProbe.Creating -> CloudStatusCard(
                     icon = Icons.Outlined.CreateNewFolder,
-                    tint = Fen.colors.link,
+                    tint = FenAccent.blue,
                     title = "正在创建目录…",
                     message = "正在网盘里逐级建文件夹，上一层会先建好。",
                     detail = endpoint.trim(),
@@ -418,7 +411,7 @@ private fun CloudConfigSheet(
                 )
                 CloudProbe.Missing -> CloudStatusCard(
                     icon = Icons.Outlined.CreateNewFolder,
-                    tint = Color(0xFFF2A93E),
+                    tint = FenAccent.amber,
                     title = "目录不存在",
                     message = "点下面的按钮就在网盘里逐级创建这个文件夹，只建文件夹，不会上传账本。" +
                         "也可以先去网盘建好再检查。",
@@ -426,7 +419,7 @@ private fun CloudConfigSheet(
                 )
                 is CloudProbe.Failed -> CloudStatusCard(
                     icon = Icons.Outlined.ErrorOutline,
-                    tint = ErrorColor,
+                    tint = Fen.colors.expense,
                     title = "操作失败",
                     message = probe.message,
                 )
@@ -434,7 +427,7 @@ private fun CloudConfigSheet(
                     if (probe.justCreated) {
                         CloudStatusCard(
                             icon = Icons.Outlined.CheckCircle,
-                            tint = Color(0xFF17A467),
+                            tint = FenAccent.green,
                             title = "目录已创建",
                             message = "云端还没有账本，设置一个同步密码就能开始上传。",
                             detail = endpoint.trim(),
@@ -442,14 +435,14 @@ private fun CloudConfigSheet(
                     } else if (probe.hasRemote) {
                         CloudStatusCard(
                             icon = Icons.Outlined.Cloud,
-                            tint = Fen.colors.link,
+                            tint = FenAccent.blue,
                             title = "云端已有账本",
                             message = "目录可写。请输入原来的同步密码来打开它。",
                         )
                     } else {
                         CloudStatusCard(
                             icon = Icons.Outlined.CheckCircle,
-                            tint = Color(0xFF17A467),
+                            tint = FenAccent.green,
                             title = "目录可写",
                             message = "云端还没有账本，设置一个同步密码就能开始上传。",
                         )
@@ -510,56 +503,45 @@ private fun CloudConfigSheet(
                 Text(
                     it,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = ErrorColor,
+                    color = Fen.colors.expense,
                 )
             }
 
             when {
-                probe is CloudProbe.Ready && probe.hasRemote -> Button(
+                probe is CloudProbe.Ready && probe.hasRemote -> FenButton(
+                    text = if (connecting) "正在连接…" else "开启并下载",
                     onClick = { onEnable(config, password, syncPassword) },
                     enabled = !connecting && syncPassword.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(if (connecting) "正在连接…" else "开启并下载")
-                }
-                probe is CloudProbe.Ready -> Button(
+                )
+                probe is CloudProbe.Ready -> FenButton(
+                    text = if (connecting) "正在连接…" else "开启并上传",
                     onClick = { onEnable(config, password, syncPassword) },
                     enabled = !connecting &&
                         syncPassword.isNotEmpty() &&
                         syncPassword == syncPasswordConfirm,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(if (connecting) "正在连接…" else "开启并上传")
-                }
-                probe is CloudProbe.Missing -> Button(
+                )
+                probe is CloudProbe.Missing -> FenButton(
+                    text = "创建这个目录",
                     onClick = { showCreateConfirm = true },
                     enabled = !connecting,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CreateNewFolder,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    Text("创建这个目录")
-                }
-                else -> Button(
+                    icon = Icons.Outlined.CreateNewFolder,
+                )
+                else -> FenButton(
+                    text = when {
+                        probe is CloudProbe.Creating -> "正在创建目录…"
+                        probe is CloudProbe.Checking -> "正在检查…"
+                        else -> "检查目录"
+                    },
                     onClick = { onCheck(config, password) },
                     enabled = !connecting &&
                         probe !is CloudProbe.Checking &&
                         probe !is CloudProbe.Creating &&
                         endpoint.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        when {
-                            probe is CloudProbe.Creating -> "正在创建目录…"
-                            probe is CloudProbe.Checking -> "正在检查…"
-                            else -> "检查目录"
-                        }
-                    )
-                }
+                )
             }
         }
     }
@@ -567,7 +549,7 @@ private fun CloudConfigSheet(
     if (showCreateConfirm) {
         FenConfirmDialog(
             icon = Icons.Outlined.CreateNewFolder,
-            iconTint = Color(0xFFF2A93E),
+            iconTint = FenAccent.amber,
             title = "在网盘中创建目录？",
             message = "会在网盘里逐级创建：\n\n${endpoint.trim()}\n\n" +
                 "只创建文件夹，不会上传账本。创建完还要设置同步密码才会开始同步。",
@@ -591,13 +573,12 @@ private fun CloudStatusCard(
     detail: String? = null,
     loading: Boolean = false,
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
+    FenCard(
+        radius = FenRadius.tile,
         color = tint.copy(alpha = if (Fen.colors.isDark) 0.16f else 0.09f),
-        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.Top,
         ) {
             if (loading) {

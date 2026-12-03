@@ -23,6 +23,9 @@ data class FenColors(
     val expense: Color,
     val income: Color,
     val link: Color,
+    val warning: Color,
+    val onInk: Color,
+    val scrim: Color,
     val isDark: Boolean,
 )
 
@@ -30,7 +33,8 @@ val LocalFenColors = staticCompositionLocalOf {
     FenColors(
         bg = Bg, surface = Surface, surfaceMuted = SurfaceMuted,
         ink = Ink, inkSoft = InkSoft, inkFaint = InkFaint, divider = Divider,
-        expense = Expense, income = Income, link = Link, isDark = false,
+        expense = Expense, income = Income, link = Link, warning = Warning,
+        onInk = OnInk, scrim = Scrim, isDark = false,
     )
 }
 
@@ -73,11 +77,11 @@ private val DarkScheme = darkColorScheme(
 )
 
 private val FenShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(FenRadius.micro),
+    small = RoundedCornerShape(FenRadius.chip),
+    medium = RoundedCornerShape(FenRadius.tile),
+    large = RoundedCornerShape(FenRadius.card),
+    extraLarge = RoundedCornerShape(FenRadius.sheet),
 )
 
 @Composable
@@ -89,13 +93,15 @@ fun FenTheme(
         FenColors(
             bg = BgNight, surface = SurfaceNight, surfaceMuted = SurfaceMutedNight,
             ink = InkNight, inkSoft = InkSoftNight, inkFaint = Color(0xFF6B717B), divider = DividerNight,
-            expense = ExpenseNight, income = IncomeNight, link = LinkNight, isDark = true,
+            expense = ExpenseNight, income = IncomeNight, link = LinkNight,
+            warning = WarningNight, onInk = DeepInk, scrim = Scrim, isDark = true,
         )
     } else {
         FenColors(
             bg = Bg, surface = Surface, surfaceMuted = SurfaceMuted,
             ink = Ink, inkSoft = InkSoft, inkFaint = InkFaint, divider = Divider,
-            expense = Expense, income = Income, link = Link, isDark = false,
+            expense = Expense, income = Income, link = Link,
+            warning = Warning, onInk = OnInk, scrim = Scrim, isDark = false,
         )
     }
     CompositionLocalProvider(LocalFenColors provides colors) {

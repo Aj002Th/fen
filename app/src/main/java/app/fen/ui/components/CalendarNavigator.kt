@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius
 import app.fen.util.label
 import java.time.YearMonth
 
@@ -134,7 +135,7 @@ private enum class CalendarLevel { Days, Months, Years }
 private fun LevelChip(text: String, switchDesc: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(FenRadius.field))
             .background(Fen.colors.surfaceMuted)
             .clickable(onClick = onClick)
             .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
@@ -239,7 +240,7 @@ private fun GridCell(
         modifier = Modifier
             .fillMaxWidth()
             .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(FenRadius.chip))
             .background(if (selected) Fen.colors.ink else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -249,7 +250,7 @@ private fun GridCell(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = if (selected || emphasized) FontWeight.SemiBold else FontWeight.Normal,
             color = when {
-                selected -> if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
+                selected -> Fen.colors.onInk
                 !enabled -> Fen.colors.inkFaint
                 emphasized -> Fen.colors.ink
                 else -> Fen.colors.inkSoft

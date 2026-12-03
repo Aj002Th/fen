@@ -9,30 +9,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.fen.update.UpdatePhase
 import app.fen.update.UpdateUiState
+import app.fen.ui.components.FenButton
+import app.fen.ui.components.FenSheet
+import app.fen.ui.components.FenTextAction
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenSpacing
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpdateSheet(
     state: UpdateUiState,
@@ -62,15 +58,11 @@ fun UpdateSheet(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Fen.colors.surface,
-    ) {
+    FenSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = FenSpacing.screenH)
                 .padding(bottom = 28.dp),
         ) {
             Text(
@@ -82,7 +74,7 @@ fun UpdateSheet(
 
             when (state.phase) {
                 UpdatePhase.Idle, UpdatePhase.Checking -> {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    UpdateProgress()
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = "正在检查…",
@@ -98,7 +90,7 @@ fun UpdateSheet(
                         color = Fen.colors.ink,
                     )
                     Spacer(Modifier.height(10.dp))
-                    TextButton(onClick = onRecheck) { Text("重新检查") }
+                    FenTextAction("重新检查", onRecheck)
                 }
 
                 UpdatePhase.Available -> {
@@ -136,13 +128,15 @@ fun UpdateSheet(
                         )
                     }
                     Spacer(Modifier.height(16.dp))
-                    SheetPrimaryButton("下载并安装", onDownload)
+                    FenButton("下载并安装", onDownload, modifier = Modifier.fillMaxWidth())
                 }
 
                 UpdatePhase.Downloading -> {
                     LinearProgressIndicator(
                         progress = { state.progress ?: 0f },
                         modifier = Modifier.fillMaxWidth(),
+                        color = Fen.colors.ink,
+                        trackColor = Fen.colors.surfaceMuted,
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(
@@ -155,14 +149,12 @@ fun UpdateSheet(
                             style = MaterialTheme.typography.bodyMedium,
                             color = Fen.colors.inkSoft,
                         )
-                        TextButton(onClick = onCancel) {
-                            Text("取消", color = Fen.colors.inkSoft)
-                        }
+                        FenTextAction("取消", onCancel)
                     }
                 }
 
                 UpdatePhase.Verifying -> {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    UpdateProgress()
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = "正在校验安装包…",
@@ -186,7 +178,7 @@ fun UpdateSheet(
                         color = Fen.colors.inkSoft,
                     )
                     Spacer(Modifier.height(16.dp))
-                    SheetPrimaryButton("去授权", onOpenPermission)
+                    FenButton("去授权", onOpenPermission, modifier = Modifier.fillMaxWidth())
                 }
 
                 UpdatePhase.Error -> {
@@ -196,36 +188,20 @@ fun UpdateSheet(
                         color = Fen.colors.expense,
                     )
                     Spacer(Modifier.height(16.dp))
-                    SheetPrimaryButton("重试", onRetry)
+                    FenButton("重试", onRetry, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
     }
 }
 
-private fun percentOf(progress: Float?): Int = ((progress ?: 0f) * 100f).toInt()
-
 @Composable
-private fun SheetPrimaryButton(
-    text: String,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = Fen.colors.link,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-            )
-        }
-    }
+private fun UpdateProgress() {
+    LinearProgressIndicator(
+        modifier = Modifier.fillMaxWidth(),
+        color = Fen.colors.ink,
+        trackColor = Fen.colors.surfaceMuted,
+    )
 }
+
+private fun percentOf(progress: Float?): Int = ((progress ?: 0f) * 100f).toInt()

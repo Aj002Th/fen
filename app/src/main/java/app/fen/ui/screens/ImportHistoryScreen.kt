@@ -31,7 +31,11 @@ import app.fen.data.ImportBatch
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.EmptyState
 import app.fen.ui.components.FenConfirmDialog
+import app.fen.ui.components.FenTopBar
+import app.fen.ui.components.FenCard
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -48,23 +52,13 @@ fun ImportHistoryScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(
+            start = FenSpacing.screenH,
+            end = FenSpacing.screenH,
+            bottom = FenSpacing.screenBottom,
+        ),
     ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircleAction(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    onClick = onBack,
-                    tint = Fen.colors.ink,
-                )
-                Spacer(Modifier.size(10.dp))
-                Text("导入记录", style = MaterialTheme.typography.headlineLarge)
-            }
-        }
+        item { FenTopBar(title = "导入记录", onBack = onBack) }
 
         if (batches.isEmpty()) {
             item {
@@ -75,13 +69,12 @@ fun ImportHistoryScreen(
             }
         } else {
             items(batches, key = { it.id }) { batch ->
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Fen.colors.surface,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                FenCard(
+                    radius = FenRadius.tile,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
                 ) {
                     Row(
-                        Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -122,6 +115,7 @@ fun ImportHistoryScreen(
             title = "删除这次导入？",
             message = "会删除「${batch.label.ifBlank { "未命名导入" }}」里现存的 ${batch.remaining} 条流水。此操作不可撤销。",
             confirmText = "删除",
+            destructive = true,
             onConfirm = {
                 onDelete(batch.id)
                 pendingDelete = null

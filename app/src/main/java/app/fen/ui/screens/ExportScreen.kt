@@ -47,8 +47,15 @@ import app.fen.ui.components.CircleAction
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.components.StatsRangePickerSheet
+import app.fen.ui.components.FenTopBar
+import app.fen.ui.components.FenButton
+import app.fen.ui.components.FenChip
 import app.fen.ui.icons.categoryIcon
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.readableOn
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
+import app.fen.ui.theme.money
 import app.fen.util.shortDate
 import java.time.LocalDate
 import java.time.YearMonth
@@ -111,29 +118,19 @@ fun ExportScreen(
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(
+                start = FenSpacing.screenH,
+                end = FenSpacing.screenH,
+                bottom = 24.dp,
+            ),
         ) {
-            item {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircleAction(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "返回",
-                        onClick = onBack,
-                        tint = Fen.colors.ink,
-                    )
-                    Spacer(Modifier.size(10.dp))
-                    Text("导出", style = MaterialTheme.typography.headlineLarge)
-                }
-            }
+            item { FenTopBar(title = "导出", onBack = onBack) }
             item { SectionLabel("时间", modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TimePreset.entries.forEach { option ->
                         val custom = option == TimePreset.CUSTOM && preset == TimePreset.CUSTOM
-                        SelectChip(
+                        FenChip(
                             label = if (custom) "自定义 · ${rangeLabel(customFrom, customTo)}" else option.label,
                             selected = preset == option,
                             onClick = {
@@ -152,7 +149,7 @@ fun ExportScreen(
                         ExportScope.EXPENSE to "支出",
                         ExportScope.INCOME to "收入",
                     ).forEach { (value, label) ->
-                        SelectChip(
+                        FenChip(
                             label = label,
                             selected = scope == value,
                             accent = when (value) {
@@ -175,7 +172,7 @@ fun ExportScreen(
                     val income = visibleCategories.filter { it.type == TxType.INCOME }
                     val split = expense.isNotEmpty() && income.isNotEmpty()
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        SelectChip(
+                        FenChip(
                             label = "全部",
                             selected = allCategories,
                             onClick = { allCategories = true },
@@ -213,26 +210,12 @@ fun ExportScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
         ) {
             val enabled = count > 0
-            Surface(
+            FenButton(
+                text = if (enabled) "分享 CSV · $count 笔" else "没有符合条件的记录",
                 onClick = { if (enabled) onShare(context, filter) },
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = if (enabled) Fen.colors.ink else Fen.colors.surfaceMuted,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = if (enabled) "分享 CSV · $count 笔" else "没有符合条件的记录",
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (enabled) {
-                            if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
-                        } else {
-                            Fen.colors.inkFaint
-                        },
-                    )
-                }
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 
@@ -273,30 +256,6 @@ private fun TimePreset.range(customFrom: LocalDate, customTo: LocalDate): Pair<L
     }
 }
 
-@Composable
-private fun SelectChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    accent: Color = Fen.colors.ink,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) accent else Fen.colors.surface,
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) {
-                if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
-            } else {
-                Fen.colors.inkSoft
-            },
-        )
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -334,10 +293,10 @@ private fun CategoryGroup(
 @Composable
 private fun CategoryChip(category: Category, selected: Boolean, onClick: () -> Unit) {
     val tint = Color(category.color.toInt())
-    val onColor = if (tint.luminance() > 0.62f) Color(0xFF15171B) else Color.White
+    val onColor = readableOn(tint)
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(FenRadius.field),
         color = if (selected) tint else Fen.colors.surface,
     ) {
         Row(
