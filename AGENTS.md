@@ -8,6 +8,7 @@
 - 页面水平内边距 20dp；标准卡 22dp；小列表卡 16dp；弹层/对话框 28dp。
 - 主按钮 ink 底 + `onInk`；危险确认 expense 底；`link` 只用于文字/链接。
 - 金额和数字用 `.money()`。
+- 图标只从 `ui/icons/FenIcons.kt` 取；禁止页面直接使用 `Icons.*` / `MaterialSymbols.*`。
 - 根页右上角统一「搜索 + 设置」；交易行统一「点按编辑、长按删除」。
 - 空态/错误/完成用 `FenState`；能直接下一步的空态必须带动作。
 - 新增视觉令牌或组件时，先加到 `theme/` / `components/`，同步更新 `UI_GUIDELINES.md`。

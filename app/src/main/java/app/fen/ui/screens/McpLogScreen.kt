@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +45,7 @@ import app.fen.ui.components.FenTextTone
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSpacing
+import app.fen.ui.icons.FenIcons
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -201,7 +200,7 @@ fun McpLogScreen(
 
     if (showClear) {
         FenConfirmDialog(
-            icon = Icons.Outlined.DeleteSweep,
+            icon = FenIcons.DeleteSweep,
             iconTint = Fen.colors.expense,
             title = "清空调用记录？",
             message = "只清空本地审计流水，不影响账本数据。",

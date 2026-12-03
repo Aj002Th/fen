@@ -26,31 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Forest
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.ManageHistory
-import androidx.compose.material.icons.outlined.Park
-import androidx.compose.material.icons.outlined.Restaurant
-import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.ShoppingBag
-import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.outlined.Undo
-import androidx.compose.material.icons.outlined.Water
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -110,6 +85,7 @@ import app.fen.ui.theme.FenAccent
 import app.fen.ui.theme.FenSpacing
 import app.fen.ui.theme.FenRadius
 import app.fen.util.formatMoney
+import app.fen.ui.icons.FenIcons
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -174,7 +150,7 @@ fun ImportScreen(
             actions = {
                 if (!state.source.isBackup) {
                     CircleAction(
-                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                        icon = FenIcons.Help,
                         contentDescription = "导入说明",
                         onClick = { showHelp = true },
                         tint = Fen.colors.inkSoft,
@@ -244,7 +220,7 @@ fun ImportScreen(
 
     if (showHelp) {
         FenInfoDialog(
-            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+            icon = FenIcons.Help,
             iconTint = FenAccent.blue,
             title = "导入说明",
             message = "自动识别：按表头判断格式，大多数情况够用。\n\n" +
@@ -279,7 +255,7 @@ fun ImportScreen(
 
     if (confirmRestore) {
         FenConfirmDialog(
-            icon = Icons.Outlined.Restore,
+            icon = FenIcons.Restore,
             iconTint = FenAccent.purple,
             title = "恢复这个备份？",
             message = "会先清空当前所有分类和流水，再写回备份内容。此操作不可撤销。",
@@ -294,7 +270,7 @@ fun ImportScreen(
 
     if (confirmUndo) {
         FenConfirmDialog(
-            icon = Icons.Outlined.Undo,
+            icon = FenIcons.Undo,
             iconTint = Fen.colors.expense,
             title = "撤销这次导入？",
             message = "会删除这次导入写入的全部流水（包括后来改过金额或分类的）。导入时新建的分类会保留。",
@@ -358,14 +334,14 @@ private fun SetupContent(
                             QuickAction(
                                 title = "导入记录",
                                 badge = if (batchCount > 0) batchCount.toString() else null,
-                                icon = Icons.Outlined.ManageHistory,
+                                icon = FenIcons.ManageHistory,
                                 onClick = onOpenHistory,
                                 modifier = Modifier.weight(1f),
                             )
                             QuickAction(
                                 title = "下载模板文件",
                                 badge = null,
-                                icon = Icons.Outlined.Download,
+                                icon = FenIcons.Download,
                                 onClick = onDownloadTemplate,
                                 modifier = Modifier.weight(1f),
                             )
@@ -487,7 +463,7 @@ private fun StepRow(
             maxLines = 1,
         )
         Icon(
-            Icons.Rounded.ChevronRight,
+            FenIcons.ChevronRight,
             contentDescription = null,
             tint = Fen.colors.inkFaint,
             modifier = Modifier.size(18.dp),
@@ -549,7 +525,7 @@ private fun ImportSourceSheet(
                         }
                         if (source == current) {
                             Icon(
-                                Icons.Rounded.Check,
+                                FenIcons.Check,
                                 contentDescription = null,
                                 tint = Fen.colors.ink,
                                 modifier = Modifier.size(20.dp),
@@ -563,20 +539,20 @@ private fun ImportSourceSheet(
 }
 
 private fun sourceIcon(source: ImportSource): ImageVector = when (source) {
-    ImportSource.AUTO -> Icons.Outlined.AutoAwesome
-    ImportSource.FEN_CSV -> Icons.Outlined.Description
-    ImportSource.WECHAT -> Icons.Outlined.Chat
-    ImportSource.ALIPAY -> Icons.Outlined.AccountBalanceWallet
-    ImportSource.JD -> Icons.Outlined.ShoppingBag
-    ImportSource.MEITUAN -> Icons.Outlined.Restaurant
-    ImportSource.ICOST -> Icons.AutoMirrored.Outlined.ReceiptLong
-    ImportSource.SHAYU -> Icons.Outlined.Water
-    ImportSource.YIMU -> Icons.Outlined.Park
-    ImportSource.MUMU -> Icons.Outlined.Forest
-    ImportSource.QIANJI -> Icons.AutoMirrored.Outlined.TrendingUp
-    ImportSource.TUANTUAN -> Icons.Outlined.Groups
-    ImportSource.GENERIC -> Icons.Outlined.TableChart
-    ImportSource.FEN_JSON -> Icons.AutoMirrored.Outlined.ReceiptLong
+    ImportSource.AUTO -> FenIcons.AutoAwesome
+    ImportSource.FEN_CSV -> FenIcons.Description
+    ImportSource.WECHAT -> FenIcons.Chat
+    ImportSource.ALIPAY -> FenIcons.AccountBalanceWallet
+    ImportSource.JD -> FenIcons.ShoppingBag
+    ImportSource.MEITUAN -> FenIcons.Restaurant
+    ImportSource.ICOST -> FenIcons.ReceiptLong
+    ImportSource.SHAYU -> FenIcons.Water
+    ImportSource.YIMU -> FenIcons.Park
+    ImportSource.MUMU -> FenIcons.Forest
+    ImportSource.QIANJI -> FenIcons.TrendingUp
+    ImportSource.TUANTUAN -> FenIcons.Groups
+    ImportSource.GENERIC -> FenIcons.TableChart
+    ImportSource.FEN_JSON -> FenIcons.ReceiptLong
 }
 
 private fun sourceTint(source: ImportSource): Color = when (source) {
@@ -624,7 +600,7 @@ private fun ErrorState(message: String, onBack: () -> Unit) {
         FenState(
             title = "导入失败",
             message = message,
-            icon = Icons.Outlined.ErrorOutline,
+            icon = FenIcons.Error,
             tone = FenStateTone.Error,
             actionLabel = "返回",
             onAction = onBack,
@@ -927,7 +903,7 @@ private fun MappingList(
                             color = if (mapping.target.kind == MappingKind.UNCATEGORIZED) Fen.colors.inkFaint else Fen.colors.ink,
                         )
                         Icon(
-                            Icons.Rounded.ChevronRight,
+                            FenIcons.ChevronRight,
                             contentDescription = null,
                             tint = Fen.colors.inkFaint,
                             modifier = Modifier.size(18.dp),
@@ -1029,7 +1005,7 @@ private fun OptionRow(
         when {
             selected -> Text("✓", color = Fen.colors.ink)
             trailingChevron -> Icon(
-                Icons.Rounded.ChevronRight,
+                FenIcons.ChevronRight,
                 contentDescription = null,
                 tint = Fen.colors.inkFaint,
                 modifier = Modifier.size(18.dp),
@@ -1062,7 +1038,7 @@ private fun DoneState(
                 else -> "已导入 ${outcome.imported} 条流水" +
                     if (outcome.newCategories > 0) " · 新建 ${outcome.newCategories} 个分类" else ""
             },
-            icon = Icons.Outlined.CheckCircle,
+            icon = FenIcons.CheckCircle,
             tone = if (undone) FenStateTone.Neutral else FenStateTone.Success,
             titleStyle = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(28.dp),
@@ -1112,7 +1088,7 @@ private fun WarningCard(
     FenCard(radius = FenRadius.tile, color = color.copy(alpha = 0.12f), modifier = modifier) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
             Icon(
-                Icons.Outlined.WarningAmber,
+                FenIcons.Warning,
                 contentDescription = null,
                 tint = color,
                 modifier = Modifier.size(18.dp),

@@ -17,19 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Upload
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -76,6 +63,7 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenAccent
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSpacing
+import app.fen.ui.icons.FenIcons
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -131,7 +119,7 @@ fun BackupScreen(
                     FenRow(
                         title = "导出完整备份",
                         subtitle = "保留分类图标、颜色、id 与精确时间",
-                        icon = Icons.Outlined.Upload,
+                        icon = FenIcons.Upload,
                         tint = FenAccent.green,
                         onClick = { jsonExport.launch(stamped("fen-backup", "json")) },
                     )
@@ -139,7 +127,7 @@ fun BackupScreen(
                     FenRow(
                         title = "恢复完整备份",
                         subtitle = "从 JSON 还原（会覆盖当前全部数据）",
-                        icon = Icons.Outlined.Restore,
+                        icon = FenIcons.Restore,
                         tint = FenAccent.purple,
                         onClick = onRestore,
                     )
@@ -156,7 +144,7 @@ fun BackupScreen(
                         !cloudState.enabled -> FenRow(
                             title = "开启云端同步",
                             subtitle = "用你自己的 WebDAV 存一份加密账本",
-                            icon = Icons.Outlined.CloudUpload,
+                            icon = FenIcons.CloudUpload,
                             tint = FenAccent.blue,
                             onClick = { showConfig = true },
                         )
@@ -164,7 +152,7 @@ fun BackupScreen(
                             FenRow(
                                 title = "立即同步",
                                 subtitle = cloudStatusText(cloudState),
-                                icon = Icons.Outlined.Sync,
+                                icon = FenIcons.Sync,
                                 tint = FenAccent.blue,
                                 onClick = onSyncNow,
                             )
@@ -172,7 +160,7 @@ fun BackupScreen(
                             FenRow(
                                 title = "关闭云端同步",
                                 subtitle = "本机账本保留，不再上传",
-                                icon = Icons.Outlined.CloudOff,
+                                icon = FenIcons.CloudOff,
                                 tint = FenAccent.red,
                                 onClick = { showDisableConfirm = true },
                             )
@@ -191,7 +179,7 @@ fun BackupScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.Cloud,
+                                imageVector = FenIcons.Cloud,
                                 contentDescription = null,
                                 tint = FenAccent.amber,
                                 modifier = Modifier.size(20.dp),
@@ -237,7 +225,7 @@ fun BackupScreen(
 
     if (showDisableConfirm) {
         FenConfirmDialog(
-            icon = Icons.Outlined.CloudOff,
+            icon = FenIcons.CloudOff,
             iconTint = FenAccent.red,
             title = "关闭云端同步？",
             message = "本机账本仍然保留，云端那份也不会被删除；但不再自动上传，下次开启需要重新输入同步密码。",
@@ -259,7 +247,7 @@ private fun PasswordVisibility(
 ) {
     IconButton(onClick = onToggle) {
         Icon(
-            imageVector = if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+            imageVector = if (visible) FenIcons.VisibilityOff else FenIcons.Visibility,
             contentDescription = if (visible) "隐藏密码" else "显示密码",
             tint = Fen.colors.inkSoft,
         )
@@ -402,7 +390,7 @@ private fun CloudConfigSheet(
                     loading = true,
                 )
                 CloudProbe.Creating -> CloudStatusCard(
-                    icon = Icons.Outlined.CreateNewFolder,
+                    icon = FenIcons.CreateNewFolder,
                     tint = FenAccent.blue,
                     title = "正在创建目录…",
                     message = "正在网盘里逐级建文件夹，上一层会先建好。",
@@ -410,7 +398,7 @@ private fun CloudConfigSheet(
                     loading = true,
                 )
                 CloudProbe.Missing -> CloudStatusCard(
-                    icon = Icons.Outlined.CreateNewFolder,
+                    icon = FenIcons.CreateNewFolder,
                     tint = FenAccent.amber,
                     title = "目录不存在",
                     message = "点下面的按钮就在网盘里逐级创建这个文件夹，只建文件夹，不会上传账本。" +
@@ -418,7 +406,7 @@ private fun CloudConfigSheet(
                     detail = endpoint.trim(),
                 )
                 is CloudProbe.Failed -> CloudStatusCard(
-                    icon = Icons.Outlined.ErrorOutline,
+                    icon = FenIcons.Error,
                     tint = Fen.colors.expense,
                     title = "操作失败",
                     message = probe.message,
@@ -426,7 +414,7 @@ private fun CloudConfigSheet(
                 is CloudProbe.Ready -> {
                     if (probe.justCreated) {
                         CloudStatusCard(
-                            icon = Icons.Outlined.CheckCircle,
+                            icon = FenIcons.CheckCircle,
                             tint = FenAccent.green,
                             title = "目录已创建",
                             message = "云端还没有账本，设置一个同步密码就能开始上传。",
@@ -434,14 +422,14 @@ private fun CloudConfigSheet(
                         )
                     } else if (probe.hasRemote) {
                         CloudStatusCard(
-                            icon = Icons.Outlined.Cloud,
+                            icon = FenIcons.Cloud,
                             tint = FenAccent.blue,
                             title = "云端已有账本",
                             message = "目录可写。请输入原来的同步密码来打开它。",
                         )
                     } else {
                         CloudStatusCard(
-                            icon = Icons.Outlined.CheckCircle,
+                            icon = FenIcons.CheckCircle,
                             tint = FenAccent.green,
                             title = "目录可写",
                             message = "云端还没有账本，设置一个同步密码就能开始上传。",
@@ -527,7 +515,7 @@ private fun CloudConfigSheet(
                     onClick = { showCreateConfirm = true },
                     enabled = !connecting,
                     modifier = Modifier.fillMaxWidth(),
-                    icon = Icons.Outlined.CreateNewFolder,
+                    icon = FenIcons.CreateNewFolder,
                 )
                 else -> FenButton(
                     text = when {
@@ -548,7 +536,7 @@ private fun CloudConfigSheet(
 
     if (showCreateConfirm) {
         FenConfirmDialog(
-            icon = Icons.Outlined.CreateNewFolder,
+            icon = FenIcons.CreateNewFolder,
             iconTint = FenAccent.amber,
             title = "在网盘中创建目录？",
             message = "会在网盘里逐级创建：\n\n${endpoint.trim()}\n\n" +

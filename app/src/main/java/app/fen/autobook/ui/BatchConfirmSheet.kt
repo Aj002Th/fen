@@ -19,11 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +45,7 @@ import app.fen.ui.icons.categoryIcon
 import app.fen.ui.theme.Fen
 import app.fen.util.formatMoney
 import app.fen.util.toLocalDateTime
+import app.fen.ui.icons.FenIcons
 import java.time.format.DateTimeFormatter
 
 private val batchTimeFormat = DateTimeFormatter.ofPattern("M月d日 HH:mm")
@@ -129,7 +125,7 @@ fun BatchConfirmSheet(
 private fun BatchHeader(count: Int, selectedCount: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconBadge(
-            icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+            icon = FenIcons.ReceiptLong,
             color = importBlue,
             size = 46.dp,
             iconSize = 22.dp,
@@ -244,7 +240,7 @@ private fun BatchBillCard(
             }
             Spacer(Modifier.width(4.dp))
             Icon(
-                imageVector = Icons.Outlined.Edit,
+                imageVector = FenIcons.Edit,
                 contentDescription = null,
                 tint = Fen.colors.inkFaint,
                 modifier = Modifier.size(16.dp),
@@ -265,7 +261,7 @@ private fun BatchErrorCard(item: BatchItem) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconBadge(
-                icon = Icons.Outlined.ErrorOutline,
+                icon = FenIcons.Error,
                 color = Fen.colors.expense,
                 size = 40.dp,
                 iconSize = 20.dp,
@@ -339,7 +335,7 @@ private fun BillCheckbox(checked: Boolean, onToggle: () -> Unit) {
         ) {
             if (checked) {
                 Icon(
-                    imageVector = Icons.Rounded.Check,
+                    imageVector = FenIcons.Check,
                     contentDescription = null,
                     tint = Fen.colors.surface,
                     modifier = Modifier.size(15.dp),
@@ -386,7 +382,7 @@ private fun BatchFooter(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (enabled) {
                         Icon(
-                            imageVector = Icons.Rounded.Check,
+                            imageVector = FenIcons.Check,
                             contentDescription = null,
                             tint = Fen.colors.surface,
                             modifier = Modifier.size(17.dp),

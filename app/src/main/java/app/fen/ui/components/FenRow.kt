@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenSize
 import app.fen.ui.theme.FenSpacing
+import app.fen.ui.icons.FenIcons
 
 /**
  * 设置/数据页统一一行：可选彩色图标（或自定义 leading）+ 标题副标题 + trailing + 箭头。
@@ -63,7 +62,7 @@ fun FenRow(
         if (showChevron) {
             Spacer(Modifier.size(8.dp))
             Icon(
-                Icons.Rounded.ChevronRight,
+                FenIcons.ChevronRight,
                 contentDescription = null,
                 tint = Fen.colors.inkFaint,
                 modifier = Modifier.size(18.dp),

@@ -23,12 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,6 +73,7 @@ import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.formatSignedMoney
 import app.fen.util.shortDate
+import app.fen.ui.icons.FenIcons
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -155,13 +150,13 @@ fun StatsScreen(
             modifier = Modifier.padding(horizontal = FenSpacing.screenH),
             actions = {
                 CircleAction(
-                    icon = Icons.Outlined.Search,
+                    icon = FenIcons.Search,
                     contentDescription = "搜索",
                     onClick = onOpenSearch,
                     tint = Fen.colors.ink,
                 )
                 CircleAction(
-                    icon = Icons.Outlined.Settings,
+                    icon = FenIcons.Settings,
                     contentDescription = "设置",
                     onClick = onOpenSettings,
                     tint = Fen.colors.ink,
@@ -347,7 +342,7 @@ private fun PeriodBar(
     ) {
         if (showArrows) {
             CircleAction(
-                icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                icon = FenIcons.KeyboardArrowLeft,
                 contentDescription = "上一段",
                 onClick = onPrev,
                 tint = Fen.colors.ink,
@@ -398,7 +393,7 @@ private fun PeriodBar(
             if (onClick != null) {
                 Spacer(Modifier.width(5.dp))
                 Icon(
-                    imageVector = Icons.Outlined.CalendarMonth,
+                    imageVector = FenIcons.CalendarMonth,
                     contentDescription = "选择日期范围",
                     tint = Fen.colors.inkSoft,
                     modifier = Modifier.size(16.dp),
@@ -407,7 +402,7 @@ private fun PeriodBar(
         }
         if (showArrows) {
             CircleAction(
-                icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                icon = FenIcons.KeyboardArrowRight,
                 contentDescription = "下一段",
                 onClick = { if (canNext) onNext() },
                 tint = if (canNext) Fen.colors.ink else Fen.colors.inkFaint,

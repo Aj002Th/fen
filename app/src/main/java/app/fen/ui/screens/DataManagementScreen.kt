@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +32,7 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenAccent
 import app.fen.ui.theme.FenSpacing
 import app.fen.ui.theme.money
+import app.fen.ui.icons.FenIcons
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -135,7 +131,7 @@ fun DataManagementScreen(
                     FenRow(
                         title = "导入账单",
                         subtitle = "微信、支付宝、京东、iCost、CSV / Excel",
-                        icon = Icons.Outlined.Download,
+                        icon = FenIcons.Download,
                         tint = FenAccent.amber,
                         onClick = onOpenImport,
                     )
@@ -143,7 +139,7 @@ fun DataManagementScreen(
                     FenRow(
                         title = "导出 CSV",
                         subtitle = "按时间、收支和分类筛选后分享",
-                        icon = Icons.Outlined.Upload,
+                        icon = FenIcons.Upload,
                         tint = FenAccent.blue,
                         onClick = onOpenExport,
                     )
@@ -151,7 +147,7 @@ fun DataManagementScreen(
                     FenRow(
                         title = "备份与云端同步",
                         subtitle = "JSON 备份、恢复和 WebDAV 加密同步",
-                        icon = Icons.Outlined.Cloud,
+                        icon = FenIcons.Cloud,
                         tint = FenAccent.purple,
                         onClick = onOpenBackup,
                     )
@@ -163,7 +159,7 @@ fun DataManagementScreen(
                         } else {
                             "还没有导入记录"
                         },
-                        icon = Icons.Outlined.History,
+                        icon = FenIcons.History,
                         tint = FenAccent.gray,
                         onClick = onOpenImportHistory,
                     )

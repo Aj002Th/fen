@@ -22,8 +22,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 import app.fen.util.label
+import app.fen.ui.icons.FenIcons
 import java.time.YearMonth
 
 private const val MIN_YEAR = 1900
@@ -148,7 +147,7 @@ private fun LevelChip(text: String, switchDesc: String, onClick: () -> Unit) {
         )
         Spacer(Modifier.width(3.dp))
         Icon(
-            imageVector = Icons.Rounded.ExpandMore,
+            imageVector = FenIcons.ExpandMore,
             contentDescription = switchDesc,
             tint = Fen.colors.inkSoft,
             modifier = Modifier.size(18.dp),

@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,6 +33,7 @@ import app.fen.ui.components.FenCard
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSpacing
+import app.fen.ui.icons.FenIcons
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -99,7 +97,7 @@ fun ImportHistoryScreen(
                             )
                         }
                         CircleAction(
-                            icon = Icons.Outlined.DeleteOutline,
+                            icon = FenIcons.Delete,
                             contentDescription = "删除这次导入",
                             onClick = { pendingDelete = batch },
                             container = Fen.colors.surface,
@@ -113,7 +111,7 @@ fun ImportHistoryScreen(
 
     pendingDelete?.let { batch ->
         FenConfirmDialog(
-            icon = Icons.Outlined.DeleteOutline,
+            icon = FenIcons.Delete,
             iconTint = Fen.colors.expense,
             title = "删除这次导入？",
             message = "会删除「${batch.label.ifBlank { "未命名导入" }}」里现存的 ${batch.remaining} 条流水。此操作不可撤销。",
