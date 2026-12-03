@@ -72,8 +72,13 @@ import app.fen.ui.components.AmountKeypad
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.DateTimePickerSheet
 import app.fen.ui.components.Segmented
+import app.fen.ui.components.FenCard
 import app.fen.ui.icons.categoryIcon
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.readableOn
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
+import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.parseAmountToMinor
 import app.fen.util.toAmountInput
@@ -221,7 +226,7 @@ fun AddTransactionScreen(
                 .imePadding(),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = FenSpacing.screenH, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircleAction(
@@ -244,7 +249,7 @@ fun AddTransactionScreen(
                     }
                 },
                 accent = accent,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = FenSpacing.screenH),
             )
 
             Spacer(Modifier.height(6.dp))
@@ -314,12 +319,12 @@ fun AddTransactionScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = FenSpacing.screenH),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     suggestions.forEach { suggestion ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(FenRadius.chip),
                             color = Fen.colors.surface,
                         ) {
                             Row(
@@ -354,7 +359,7 @@ fun AddTransactionScreen(
                                 Text(
                                     formatMoney(suggestion.amount),
                                     style = MaterialTheme.typography.labelLarge
-                                        .copy(fontFeatureSettings = "tnum"),
+                                        .money(),
                                     color = Fen.colors.inkSoft,
                                 )
                             }
@@ -364,18 +369,16 @@ fun AddTransactionScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Fen.colors.surface,
+            FenCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) { dismissNoteFocus() }
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = FenSpacing.screenH),
+                contentPadding = PaddingValues(horizontal = FenSpacing.screenH, vertical = 10.dp),
             ) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             text = "¥",
@@ -386,7 +389,7 @@ fun AddTransactionScreen(
                         Text(
                             text = amountText.ifEmpty { "0.00" },
                             style = MaterialTheme.typography.displayLarge
-                                .copy(fontFeatureSettings = "tnum"),
+                                .money(),
                             color = if (amountText.isEmpty()) accent.copy(alpha = 0.3f) else accent,
                             maxLines = 1,
                         )
@@ -438,7 +441,6 @@ fun AddTransactionScreen(
                             },
                         )
                     }
-                }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -463,7 +465,7 @@ fun AddTransactionScreen(
                         canSave = canSave,
                         accent = accent,
                         showRecord = initial == null && allowContinue,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = FenSpacing.screenH),
                     )
                     Spacer(Modifier.height(12.dp))
                 }
@@ -480,14 +482,14 @@ fun AddTransactionScreen(
                 exit = androidx.compose.animation.fadeOut(),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (Fen.colors.isDark) Color(0xFF2A2D33) else Color(0xFF23262B),
+                    shape = RoundedCornerShape(FenRadius.chip),
+                    color = Fen.colors.ink,
                 ) {
                     Text(
                         text = hint.orEmpty(),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = FenSpacing.screenH, vertical = 10.dp),
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
+                        color = Fen.colors.onInk,
                     )
                 }
             }
@@ -515,7 +517,7 @@ private fun CategoryTile(
     val color = Color(category.color)
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(FenRadius.tile))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -542,7 +544,7 @@ private fun CategoryTile(
                 Icon(
                     imageVector = categoryIcon(category.icon),
                     contentDescription = null,
-                    tint = if (selected) Color.White else color,
+                    tint = if (selected) readableOn(color) else color,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -563,7 +565,7 @@ private fun CategoryTile(
 private fun ManageCategoriesTile(onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(FenRadius.tile))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -602,7 +604,7 @@ private fun ManageCategoriesTile(onClick: () -> Unit) {
 private fun DateTimeChip(dateTime: LocalDateTime, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(9.dp),
+        shape = RoundedCornerShape(FenRadius.chipInner),
         color = Fen.colors.surfaceMuted,
     ) {
         Row(

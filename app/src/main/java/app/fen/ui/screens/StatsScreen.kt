@@ -72,6 +72,9 @@ import app.fen.ui.components.SummaryTable
 import app.fen.ui.components.WeekdayBars
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenMotion
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
+import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.formatSignedMoney
 import app.fen.util.shortDate
@@ -147,7 +150,7 @@ fun StatsScreen(
     Column(Modifier.fillMaxSize()) {
         PageHeader(
             title = "统计",
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(horizontal = FenSpacing.screenH),
             actions = {
                 CircleAction(
                     icon = Icons.Outlined.Settings,
@@ -160,7 +163,11 @@ fun StatsScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(
+                start = FenSpacing.screenH,
+                end = FenSpacing.screenH,
+                bottom = FenSpacing.screenBottom,
+            ),
         ) {
             item {
                 Segmented(
@@ -341,7 +348,7 @@ private fun PeriodBar(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(FenRadius.chip))
                 .then(
                     if (onClick != null) {
                         Modifier.clickable(onClick = onClick)
@@ -426,7 +433,7 @@ private fun OverviewCard(stats: StatsBundle) {
                 )
                 Text(
                     text = formatMoney(stats.totals.income),
-                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.titleLarge.money(),
                     color = Fen.colors.income,
                     maxLines = 1,
                 )
@@ -438,7 +445,7 @@ private fun OverviewCard(stats: StatsBundle) {
                 )
                 Text(
                     text = formatSignedMoney(stats.totals.net),
-                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.titleLarge.money(),
                     color = netColor(stats.totals.net),
                     maxLines = 1,
                 )
@@ -514,7 +521,7 @@ private fun CategoryMixCard(
                 color = Fen.colors.inkSoft,
             )
         } else {
-            val entries = donutEntries(categoryStats)
+            val entries = donutEntries(categoryStats, Fen.colors.inkFaint)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CategoryDonut(
                     entries = entries,
@@ -538,7 +545,7 @@ private fun CategoryMixCard(
     }
 }
 
-private fun donutEntries(categoryStats: List<CategoryStat>): List<DonutEntry> {
+private fun donutEntries(categoryStats: List<CategoryStat>, otherColor: Color): List<DonutEntry> {
     val top = categoryStats.take(6).map { stat ->
         DonutEntry(
             key = stat.category.id,
@@ -553,7 +560,7 @@ private fun donutEntries(categoryStats: List<CategoryStat>): List<DonutEntry> {
         key = "__other__",
         label = "其他 ${rest.size} 类",
         amount = rest.sumOf { it.amount },
-        color = Color(0xFFB7BCC5),
+        color = otherColor,
     )
 }
 
@@ -637,7 +644,7 @@ private fun RankingRow(
             )
             Text(
                 text = formatMoney(stat.amount),
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleMedium.money(),
                 color = Fen.colors.ink,
                 maxLines = 1,
             )
@@ -648,14 +655,14 @@ private fun RankingRow(
                 Modifier
                     .weight(1f)
                     .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(FenRadius.micro))
                     .background(Fen.colors.surfaceMuted),
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth(share.coerceIn(0f, 1f))
                         .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(FenRadius.micro))
                         .background(color),
                 )
             }
@@ -666,7 +673,7 @@ private fun RankingRow(
                 } else {
                     "${(share * 100).roundToInt()}%"
                 },
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.labelMedium.money(),
                 color = Fen.colors.inkSoft,
                 maxLines = 1,
             )
@@ -729,7 +736,7 @@ private fun BalanceCard(stats: StatsBundle, selectedIndex: Int?, onSelect: (Int?
         trailing = {
             Text(
                 text = "期末 ${formatSignedMoney(stats.cumulative.lastOrNull() ?: 0L)}",
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.labelLarge.money(),
                 color = netColor(stats.cumulative.lastOrNull() ?: 0L),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -818,13 +825,13 @@ private fun ComparisonRow(
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = if (signed) formatSignedMoney(current) else "¥${formatMoney(current)}",
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleMedium.money(),
                 color = if (signed) netColor(current) else Fen.colors.ink,
                 maxLines = 1,
             )
             Text(
                 text = "上期 ${if (signed) formatSignedMoney(previous) else "¥${formatMoney(previous)}"}",
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.labelMedium.money(),
                 color = Fen.colors.inkSoft,
                 maxLines = 1,
             )
@@ -874,10 +881,10 @@ private fun DeltaBadge(current: Long, previous: Long, isExpense: Boolean) {
     }
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+        style = MaterialTheme.typography.labelMedium.money(),
         color = color,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(FenRadius.micro))
             .background(color.copy(alpha = 0.10f))
             .padding(horizontal = 8.dp, vertical = 4.dp),
         maxLines = 1,
@@ -958,7 +965,7 @@ private fun unitLabel(stats: StatsBundle): String = when (stats.unit) {
 private fun TypeToggle(type: TxType, onChange: (TxType) -> Unit) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(FenRadius.chipInner))
             .background(Fen.colors.surfaceMuted)
             .padding(3.dp),
     ) {
@@ -966,7 +973,7 @@ private fun TypeToggle(type: TxType, onChange: (TxType) -> Unit) {
             val active = type == item
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(FenRadius.micro))
                     .background(if (active) Fen.colors.surface else Color.Transparent)
                     .clickable { onChange(item) }
                     .padding(horizontal = 9.dp, vertical = 4.dp),

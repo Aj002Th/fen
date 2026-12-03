@@ -53,6 +53,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSize
+import app.fen.ui.theme.FenSpacing
+import app.fen.ui.theme.money
+import app.fen.ui.theme.readableOn
 import app.fen.util.formatMoney
 
 /* ---------------------------------- 金额 ---------------------------------- */
@@ -77,7 +82,7 @@ fun AmountText(
         }
         Text(
             text = if (signed) signedText(amount) else formatMoney(amount),
-            style = style.copy(fontFeatureSettings = "tnum"),
+            style = style.money(),
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -108,7 +113,7 @@ fun IconBadge(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
+            tint = readableOn(color),
             modifier = Modifier.size(iconSize),
         )
     }
@@ -120,7 +125,7 @@ fun CircleAction(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
+    size: Dp = FenSize.iconButton,
     container: Color = Fen.colors.surface,
     tint: Color = Fen.colors.inkSoft,
 ) {
@@ -155,7 +160,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Compos
 }
 
 @Composable
-fun RowDivider(modifier: Modifier = Modifier, startInset: Dp = 66.dp) {
+fun RowDivider(modifier: Modifier = Modifier, startInset: Dp = 64.dp) {
     Box(
         modifier
             .fillMaxWidth()
@@ -200,7 +205,7 @@ fun ImageBadge(
         Icon(
             painter = painter,
             contentDescription = null,
-            tint = Color.White,
+            tint = readableOn(color),
             modifier = Modifier.size(iconSize),
         )
     }
@@ -217,7 +222,7 @@ fun PageHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 10.dp),
+            .padding(top = FenSpacing.screenTop, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -278,7 +283,7 @@ fun SearchField(
     onSearch: () -> Unit = {},
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(FenRadius.field),
         color = Fen.colors.surfaceMuted,
         modifier = modifier.fillMaxWidth().height(44.dp),
     ) {
@@ -339,6 +344,41 @@ fun SearchField(
     }
 }
 
+/* ---------------------------------- 搜索入口 ---------------------------------- */
+
+/** 不可编辑的搜索入口（点击进入搜索页），和 SearchField 共用同一视觉。 */
+@Composable
+fun SearchEntry(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(FenRadius.field),
+        color = Fen.colors.surfaceMuted,
+        modifier = modifier.fillMaxWidth().height(44.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Outlined.Search,
+                contentDescription = null,
+                tint = Fen.colors.inkSoft,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = Fen.colors.inkFaint,
+            )
+        }
+    }
+}
+
 /* ---------------------------------- 空态 ---------------------------------- */
 
 @Composable
@@ -375,7 +415,7 @@ fun Segmented(
 ) {
     BoxWithConstraints(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(FenRadius.field))
             .background(Fen.colors.surfaceMuted)
             .padding(4.dp),
     ) {
@@ -390,7 +430,7 @@ fun Segmented(
                 .offset { IntOffset((segmentWidth * sliding).roundToPx(), 0) }
                 .width(segmentWidth)
                 .height(36.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .clip(RoundedCornerShape(FenRadius.chipInner))
                 .background(accent.copy(alpha = if (Fen.colors.isDark) 0.22f else 0.12f)),
         )
         Row(Modifier.fillMaxWidth()) {
@@ -400,7 +440,7 @@ fun Segmented(
                     modifier = Modifier
                         .weight(1f)
                         .height(36.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(RoundedCornerShape(FenRadius.chipInner))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -461,7 +501,7 @@ fun AmountKeypad(
                     onClick = onRecord,
                     enabled = canSave,
                     modifier = Modifier.weight(1f).height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(FenRadius.tile),
                     color = Fen.colors.surfaceMuted,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -477,14 +517,14 @@ fun AmountKeypad(
                 onClick = onDone,
                 enabled = canSave,
                 modifier = Modifier.weight(if (showRecord) 1.6f else 1f).height(52.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(FenRadius.tile),
                 color = if (canSave) accent else Fen.colors.surfaceMuted,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = doneLabel,
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (canSave) Color.White else Fen.colors.inkFaint,
+                        color = if (canSave) readableOn(accent) else Fen.colors.inkFaint,
                     )
                 }
             }
@@ -497,13 +537,13 @@ private fun KeyCell(label: String, modifier: Modifier = Modifier, onClick: () ->
     Surface(
         onClick = onClick,
         modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(FenRadius.tile),
         color = Fen.colors.surface,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.headlineSmall.money(),
                 fontWeight = FontWeight.Normal,
                 color = Fen.colors.ink,
                 textAlign = TextAlign.Center,

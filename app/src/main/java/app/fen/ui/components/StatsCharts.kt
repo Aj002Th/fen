@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,8 @@ import app.fen.data.BucketUnit
 import app.fen.data.StatsBucket
 import app.fen.data.SummaryRow
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.formatSignedMoney
 import kotlin.math.atan2
@@ -62,12 +65,11 @@ fun StatsCard(
     trailing: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = Fen.colors.surface,
-        modifier = modifier.fillMaxWidth().padding(top = 14.dp),
+    FenCard(
+        modifier = modifier.padding(top = 14.dp),
+        contentPadding = PaddingValues(18.dp),
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
@@ -105,7 +107,7 @@ fun MetricTile(
         Spacer(Modifier.height(3.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.titleLarge.money(),
             color = Fen.colors.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -439,7 +441,7 @@ fun CategoryDonut(
             )
             Text(
                 text = "¥${formatMoney(selected?.amount ?: total)}",
-                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleLarge.money(),
                 color = Fen.colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -471,7 +473,7 @@ fun DonutLegend(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(FenRadius.chipInner))
                     .background(if (isSelected) Fen.colors.surfaceMuted else Color.Transparent)
                     .clickable { onSelect(if (isSelected) null else entry.key) }
                     .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -494,7 +496,7 @@ fun DonutLegend(
                 )
                 Text(
                     text = sharePercent(entry.amount.toDouble() / total),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelMedium.money(),
                     color = Fen.colors.inkSoft,
                 )
             }
@@ -526,7 +528,7 @@ fun WeekdayBars(values: List<Long>, counts: List<Int>) {
                     Modifier
                         .fillMaxWidth(0.62f)
                         .height(84.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(FenRadius.micro))
                         .background(Fen.colors.surfaceMuted.copy(alpha = 0.55f)),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
@@ -535,7 +537,7 @@ fun WeekdayBars(values: List<Long>, counts: List<Int>) {
                             Modifier
                                 .fillMaxWidth()
                                 .height((84 * fraction.coerceAtLeast(0.04f)).dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(FenRadius.micro))
                                 .background(if (isMax) Fen.colors.expense else Fen.colors.expense.copy(alpha = 0.45f)),
                         )
                     }
@@ -652,7 +654,7 @@ private fun SummaryRowView(row: SummaryRow) {
 private fun RowScope.TableCell(text: String, weight: Float, color: Color, bold: Boolean) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+        style = MaterialTheme.typography.bodyMedium.money(),
         color = color,
         fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
         textAlign = TextAlign.End,

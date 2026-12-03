@@ -4,6 +4,6 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowBackground">#FFFDFBF7</item>
+        <item name="android:windowBackground">#FFF4F5F7</item>
     </style>
 </resources>

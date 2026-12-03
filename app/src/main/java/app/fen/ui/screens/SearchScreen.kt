@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.fen.data.Category
+import app.fen.data.CategoryStyle
 import app.fen.data.Snapshot
 import app.fen.data.Tx
 import app.fen.data.TxType
@@ -62,13 +63,19 @@ import app.fen.data.query.Sort
 import app.fen.data.query.TxFilter
 import app.fen.data.query.query
 import app.fen.ui.components.CircleAction
+import app.fen.ui.components.DayHeader
 import app.fen.ui.components.EmptyState
-import app.fen.ui.components.IconBadge
+import app.fen.ui.components.FenCard
+import app.fen.ui.components.FenChip
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SearchField
 import app.fen.ui.components.SectionLabel
+import app.fen.ui.components.TransactionRow
 import app.fen.ui.icons.categoryIcon
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius as Radius
+import app.fen.ui.theme.FenSpacing
+import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.label
 import app.fen.util.timeLabel
@@ -192,7 +199,7 @@ fun SearchScreen(
             .imePadding(),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = FenSpacing.screenH, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CircleAction(
@@ -220,11 +227,11 @@ fun SearchScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = FenSpacing.screenH),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TypeFilter.entries.forEach { filter ->
-                FilterPill(
+                FenChip(
                     label = filter.label,
                     selected = typeFilter == filter,
                     onClick = { typeFilter = filter },
@@ -237,7 +244,7 @@ fun SearchScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = FenSpacing.screenH)
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -285,13 +292,13 @@ fun SearchScreen(
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = FenSpacing.screenH, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     when (kind) {
                         FilterKind.TIME -> TimeFilter.entries.forEach { option ->
-                            OptionPill(
+                            FenChip(
                                 label = option.label,
                                 selected = timeFilter == option,
                                 onClick = {
@@ -301,7 +308,7 @@ fun SearchScreen(
                             )
                         }
                         FilterKind.AMOUNT -> AmountFilter.entries.forEach { option ->
-                            OptionPill(
+                            FenChip(
                                 label = option.label,
                                 selected = amountFilter == option,
                                 onClick = {
@@ -311,7 +318,7 @@ fun SearchScreen(
                             )
                         }
                         FilterKind.SORT -> SortFilter.entries.forEach { option ->
-                            OptionPill(
+                            FenChip(
                                 label = option.label,
                                 selected = sortFilter == option,
                                 onClick = {
@@ -340,13 +347,13 @@ fun SearchScreen(
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = "支出 ${formatMoney(expense)}",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.money(),
                     color = Fen.colors.expense,
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = "收入 ${formatMoney(income)}",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.money(),
                     color = Fen.colors.income,
                 )
             }
@@ -368,15 +375,23 @@ fun SearchScreen(
         } else if (sortFilter == SortFilter.AMOUNT) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(
+                    start = FenSpacing.screenH,
+                    end = FenSpacing.screenH,
+                    bottom = FenSpacing.screenBottom,
+                ),
             ) {
                 item { SectionLabel("按金额排序", modifier = Modifier.padding(bottom = 6.dp)) }
                 items(count = results.size, key = { results[it].id }) { index ->
                     val tx = results[index]
-                    SearchRow(
-                        tx = tx,
-                        category = tx.categoryId?.let { categories[it] },
-                        subtitle = "${tx.occurredAt.toDate().label()} ${tx.occurredAt.timeLabel()}",
+                    val category = tx.categoryId?.let { categories[it] }
+                    TransactionRow(
+                        categoryName = category?.name ?: "未分类",
+                        subtitle = tx.occurredAt.toDate().label() + " " + tx.occurredAt.timeLabel(),
+                        icon = categoryIcon(category?.icon),
+                        tint = Color(category?.color ?: CategoryStyle.neutral),
+                        type = tx.type,
+                        amount = tx.amount,
                     )
                 }
             }
@@ -385,24 +400,32 @@ fun SearchScreen(
                 .toSortedMap(compareByDescending { it })
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(
+                    start = FenSpacing.screenH,
+                    end = FenSpacing.screenH,
+                    bottom = FenSpacing.screenBottom,
+                ),
             ) {
                 groups.forEach { (date, items) ->
                     item(key = "day-$date") {
-                        DayHeader(date = date, items = items)
+                        DayHeader(
+                            date = date,
+                            expense = items.filter { it.type == TxType.EXPENSE }.sumOf { it.amount },
+                            income = items.filter { it.type == TxType.INCOME }.sumOf { it.amount },
+                        )
                     }
                     item(key = "card-$date") {
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = Fen.colors.surface,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
+                        FenCard {
                             Column(Modifier.padding(vertical = 4.dp)) {
                                 items.forEachIndexed { index, tx ->
-                                    SearchRow(
-                                        tx = tx,
-                                        category = tx.categoryId?.let { categories[it] },
+                                    val category = tx.categoryId?.let { categories[it] }
+                                    TransactionRow(
+                                        categoryName = category?.name ?: "未分类",
                                         subtitle = tx.note.ifBlank { tx.occurredAt.timeLabel() },
+                                        icon = categoryIcon(category?.icon),
+                                        tint = Color(category?.color ?: CategoryStyle.neutral),
+                                        type = tx.type,
+                                        amount = tx.amount,
                                     )
                                     if (index != items.lastIndex) RowDivider(startInset = 70.dp)
                                 }
@@ -454,18 +477,11 @@ private fun SuggestionSection(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 history.forEach { keyword ->
-                    Surface(
+                    FenChip(
+                        label = keyword,
+                        selected = false,
                         onClick = { onPick(keyword) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = Fen.colors.surface,
-                    ) {
-                        Text(
-                            text = keyword,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Fen.colors.inkSoft,
-                        )
-                    }
+                    )
                 }
             }
             Spacer(Modifier.height(18.dp))
@@ -486,7 +502,7 @@ private fun SuggestionSection(
                 top.forEach { category ->
                     Surface(
                         onClick = { onPick(category.name) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Radius.chip),
                         color = Fen.colors.surface,
                     ) {
                         Row(
@@ -515,111 +531,8 @@ private fun SuggestionSection(
     }
 }
 
-@Composable
-private fun DayHeader(date: LocalDate, items: List<Tx>) {
-    val expense = items.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
-    val income = items.filter { it.type == TxType.INCOME }.sumOf { it.amount }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = date.label(),
-            style = MaterialTheme.typography.labelLarge,
-            color = Fen.colors.inkSoft,
-        )
-        Spacer(Modifier.weight(1f))
-        if (expense > 0) {
-            Text(
-                text = "支出 ${formatMoney(expense)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = Fen.colors.inkSoft,
-            )
-        }
-        if (expense > 0 && income > 0) {
-            Text(
-                text = "  ·  ",
-                style = MaterialTheme.typography.labelMedium,
-                color = Fen.colors.inkFaint,
-            )
-        }
-        if (income > 0) {
-            Text(
-                text = "收入 ${formatMoney(income)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = Fen.colors.inkSoft,
-            )
-        }
-    }
-}
 
-@Composable
-private fun SearchRow(
-    tx: Tx,
-    category: Category?,
-    subtitle: String,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconBadge(
-            icon = categoryIcon(category?.icon),
-            color = Color(category?.color ?: 0xFF7C8794),
-            size = 40.dp,
-            iconSize = 20.dp,
-        )
-        Spacer(Modifier.size(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = category?.name ?: "未分类",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Fen.colors.inkSoft,
-                maxLines = 1,
-            )
-        }
-        Spacer(Modifier.size(8.dp))
-        Text(
-            text = when (tx.type) {
-                TxType.EXPENSE -> "-${formatMoney(tx.amount)}"
-                TxType.INCOME -> "+${formatMoney(tx.amount)}"
-            },
-            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-            color = when (tx.type) {
-                TxType.EXPENSE -> Fen.colors.expense
-                TxType.INCOME -> Fen.colors.income
-            },
-        )
-    }
-}
 
-@Composable
-private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) Fen.colors.ink else Fen.colors.surface,
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) {
-                if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
-            } else {
-                Fen.colors.inkSoft
-            },
-        )
-    }
-}
 
 @Composable
 private fun FilterChip(
@@ -632,7 +545,7 @@ private fun FilterChip(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(Radius.chip),
         color = if (expanded || active) Fen.colors.surfaceMuted else Fen.colors.surface,
     ) {
         Column(
@@ -670,25 +583,6 @@ private fun FilterChip(
     }
 }
 
-@Composable
-private fun OptionPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) Fen.colors.ink else Fen.colors.surface,
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) {
-                if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
-            } else {
-                Fen.colors.inkSoft
-            },
-        )
-    }
-}
 
 private fun Long.toDate(): LocalDate =
     Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()

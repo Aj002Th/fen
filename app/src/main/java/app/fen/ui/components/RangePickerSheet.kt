@@ -14,13 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +32,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSize
+import app.fen.ui.theme.FenSpacing
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -45,7 +44,6 @@ import java.time.YearMonth
  * 点哪个字段就改哪个日期，状态始终可见；选完开始会自动切到结束，
  * 但日历停在原地，方便就近选终点。月份导航见 [CalendarNavigator]。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsRangePickerSheet(
     initialStart: LocalDate,
@@ -53,7 +51,6 @@ fun StatsRangePickerSheet(
     onDismiss: () -> Unit,
     onConfirm: (LocalDate, LocalDate) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var start by remember { mutableStateOf(minOf(initialStart, initialEnd)) }
     var end by remember { mutableStateOf(maxOf(initialStart, initialEnd)) }
     var editingEnd by remember { mutableStateOf(true) }
@@ -83,14 +80,8 @@ fun StatsRangePickerSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Fen.colors.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Fen.colors.inkFaint) },
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+    FenSheet(onDismiss = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = FenSpacing.screenH).padding(bottom = 24.dp)) {
             Text(
                 text = "选择统计范围",
                 style = MaterialTheme.typography.headlineSmall,
@@ -185,34 +176,19 @@ fun StatsRangePickerSheet(
             Spacer(Modifier.height(18.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
+                FenButton(
+                    text = "取消",
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Fen.colors.surfaceMuted,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            "取消",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Fen.colors.inkSoft,
-                        )
-                    }
-                }
-                Surface(
+                    modifier = Modifier.weight(1f),
+                    tone = FenButtonTone.Secondary,
+                    height = FenSize.actionCompact,
+                )
+                FenButton(
+                    text = "确定",
                     onClick = { onConfirm(start, end) },
-                    modifier = Modifier.weight(1.4f).height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Fen.colors.ink,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            "确定",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (Fen.colors.isDark) Color(0xFF15171B) else Color.White,
-                        )
-                    }
-                }
+                    modifier = Modifier.weight(1.4f),
+                    height = FenSize.actionCompact,
+                )
             }
         }
     }
@@ -229,10 +205,10 @@ private fun DateField(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val activeText = if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
+    val activeText = Fen.colors.onInk
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(FenRadius.tile))
             .background(if (active) Fen.colors.ink else Fen.colors.surfaceMuted)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -259,20 +235,13 @@ private fun DateField(
 
 @Composable
 private fun QuickRange(label: String, onClick: () -> Unit) {
-    Surface(
+    FenChip(
+        label = label,
+        selected = false,
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = Fen.colors.surfaceMuted,
+        container = Fen.colors.surfaceMuted,
         modifier = Modifier.height(34.dp),
-    ) {
-        Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = Fen.colors.inkSoft,
-            )
-        }
-    }
+    )
 }
 
 @Composable
@@ -288,7 +257,7 @@ private fun RangeCalendarGrid(
     val days = month.lengthOfMonth()
     val rows = (leading + days + 6) / 7
     val today = LocalDate.now()
-    val activeText = if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
+    val activeText = Fen.colors.onInk
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         repeat(rows) { row ->
@@ -306,7 +275,7 @@ private fun RangeCalendarGrid(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(FenRadius.chipInner))
                                     .background(
                                         when {
                                             isEdge -> Fen.colors.ink

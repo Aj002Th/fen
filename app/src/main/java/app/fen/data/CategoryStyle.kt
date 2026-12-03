@@ -24,7 +24,12 @@ object CategoryStyle {
         0xFFE05C9A,
         0xFF21B8C7,
         0xFF7C8794,
+        0xFF5C6B8A,
+        0xFFE07A3E,
     )
+
+    /** 未分类/中性色，和内置「未分类」一致。 */
+    val neutral: Long = 0xFF7C8794L
 
     val defaultIcon: String = icons.first()
     val defaultColor: Long = colors.first()

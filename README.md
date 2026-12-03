@@ -58,6 +58,8 @@ gradlew.bat :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
 ```
 
+界面规范见 [UI_GUIDELINES.md](UI_GUIDELINES.md)：颜色、圆角、间距、组件与交互都以那份文档为准。
+
 ## 技术栈
 
 Kotlin · Jetpack Compose · Material 3 · SQLite。minSdk 26，targetSdk 37。

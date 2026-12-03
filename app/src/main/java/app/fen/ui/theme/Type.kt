@@ -43,6 +43,10 @@ val FenTypography = Typography(
         fontFamily = Sans, fontWeight = FontWeight.Medium,
         fontSize = 15.sp, lineHeight = 22.sp,
     ),
+    titleSmall = TextStyle(
+        fontFamily = Sans, fontWeight = FontWeight.Medium,
+        fontSize = 14.sp, lineHeight = 20.sp,
+    ),
     bodyLarge = TextStyle(
         fontFamily = Sans, fontWeight = FontWeight.Normal,
         fontSize = 15.sp, lineHeight = 23.sp,
@@ -50,6 +54,10 @@ val FenTypography = Typography(
     bodyMedium = TextStyle(
         fontFamily = Sans, fontWeight = FontWeight.Normal,
         fontSize = 13.sp, lineHeight = 19.sp,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = Sans, fontWeight = FontWeight.Normal,
+        fontSize = 12.sp, lineHeight = 17.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = Sans, fontWeight = FontWeight.Medium,
@@ -59,4 +67,11 @@ val FenTypography = Typography(
         fontFamily = Sans, fontWeight = FontWeight.Medium,
         fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.3.sp,
     ),
+    labelSmall = TextStyle(
+        fontFamily = Sans, fontWeight = FontWeight.Medium,
+        fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.4.sp,
+    ),
 )
+
+/** 金额、数字统一等宽，避免字体宽度变化导致布局跳动。 */
+fun TextStyle.money(): TextStyle = copy(fontFeatureSettings = "tnum")

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,10 +71,21 @@ import app.fen.data.TxType
 import app.fen.ui.components.CircleAction
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.SectionLabel
+import app.fen.ui.components.FenTopBar
+import app.fen.ui.components.FenButton
+import app.fen.ui.components.FenButtonTone
+import app.fen.ui.components.FenCard
+import app.fen.ui.components.FenDialog
+import app.fen.ui.components.FenSheet
+import app.fen.ui.components.FenTextAction
+import app.fen.ui.components.FenTextTone
 import app.fen.ui.icons.CategoryIconKeys
 import app.fen.ui.icons.categoryIcon
 import app.fen.ui.theme.CategoryColorValues
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.readableOn
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSpacing
 
 @Composable
 fun CategoryManagerScreen(
@@ -114,21 +128,7 @@ fun CategoryManagerScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
     ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircleAction(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    onClick = onBack,
-                    tint = Fen.colors.ink,
-                )
-                Spacer(Modifier.size(10.dp))
-                Text("分类管理", style = MaterialTheme.typography.headlineLarge)
-            }
-        }
+        item { FenTopBar(title = "分类管理", onBack = onBack) }
 
         listOf(TxType.EXPENSE to "支出", TxType.INCOME to "收入").forEach { (type, title) ->
             val stored = snapshot.categories.filter { it.type == type }.sortedBy { it.sortOrder }
@@ -150,11 +150,7 @@ fun CategoryManagerScreen(
                 )
             }
             item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Fen.colors.surface,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                FenCard {
                     Column(Modifier.padding(vertical = 4.dp)) {
                         items.forEachIndexed { index, category ->
                             key(category.id) {
@@ -222,7 +218,7 @@ fun CategoryManagerScreen(
                             Box(
                                 Modifier
                                     .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(FenRadius.chipInner))
                                     .background(Fen.colors.surfaceMuted),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -284,8 +280,8 @@ fun CategoryManagerScreen(
         var hardConfirm by remember(source.id) { mutableStateOf(false) }
         var mergeConfirm by remember(source.id) { mutableStateOf(false) }
 
-        Dialog(
-            onDismissRequest = {
+        FenDialog(
+            onDismiss = {
                 when {
                     mergeConfirm -> mergeConfirm = false
                     hardConfirm -> hardConfirm = false
@@ -295,31 +291,69 @@ fun CategoryManagerScreen(
                     }
                 }
             },
-        ) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = Fen.colors.surface,
-                modifier = Modifier.fillMaxWidth(0.92f),
-            ) {
-                Column(Modifier.padding(24.dp)) {
-                    if (mergeConfirm) {
-                        Text(
-                            "把 $used 条记录转移到「${mergeTarget?.name}」？",
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "「${source.name}」会被删除，记录本身会保留。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Fen.colors.inkSoft,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { mergeConfirm = false }) {
-                                Text("取消", color = Fen.colors.inkSoft)
+            icon = Icons.Outlined.Delete,
+            iconTint = Fen.colors.expense,
+            title = when {
+                mergeConfirm -> "把 $used 条记录转移到「${mergeTarget?.name}」？"
+                !hardConfirm -> "「${source.name}」下有 $used 条记录"
+                else -> "删除「${source.name}」及 $used 条记录？"
+            },
+            message = when {
+                mergeConfirm -> "「${source.name}」会被删除，记录本身会保留。"
+                !hardConfirm && candidates.isEmpty() ->
+                    "还没有同类型的其他分类。可以先新建一个分类再转移，或者直接删除这些记录。"
+                !hardConfirm -> "选择要转移到的分类；转移后会删除「${source.name}」。"
+                else -> "这些记录会一起删除，且无法恢复。"
+            },
+            content = if (!hardConfirm && !mergeConfirm && candidates.isNotEmpty()) {
+                {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 280.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        candidates.forEach { candidate ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { mergeTarget = candidate }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = mergeTarget?.id == candidate.id,
+                                    onClick = { mergeTarget = candidate },
+                                )
+                                Spacer(Modifier.size(8.dp))
+                                IconBadge(
+                                    icon = categoryIcon(candidate.icon),
+                                    color = Color(candidate.color),
+                                    size = 32.dp,
+                                    iconSize = 16.dp,
+                                )
+                                Spacer(Modifier.size(8.dp))
+                                Text(
+                                    candidate.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                             }
-                            TextButton(onClick = {
+                        }
+                    }
+                }
+            } else {
+                null
+            },
+            actions = {
+                when {
+                    mergeConfirm -> Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        FenTextAction("取消", { mergeConfirm = false })
+                        FenButton(
+                            text = "转移并删除",
+                            onClick = {
                                 val target = mergeTarget
                                 if (target != null) {
                                     onMerge(source, target)
@@ -327,107 +361,48 @@ fun CategoryManagerScreen(
                                 mergeSource = null
                                 mergeTarget = null
                                 mergeConfirm = false
-                            }) { Text("转移并删除") }
-                        }
-                    } else if (!hardConfirm) {
-                        Text(
-                            "「${source.name}」下有 $used 条记录",
-                            style = MaterialTheme.typography.headlineSmall,
+                            },
+                            tone = FenButtonTone.Destructive,
+                            height = 44.dp,
                         )
-                        Spacer(Modifier.height(8.dp))
-                        if (candidates.isEmpty()) {
-                            Text(
-                                "还没有同类型的其他分类。可以先新建一个分类再转移，或者直接删除这些记录。",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Fen.colors.inkSoft,
-                            )
-                        } else {
-                            Text(
-                                "选择要转移到的分类；转移后会删除「${source.name}」。",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Fen.colors.inkSoft,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Column(
-                                Modifier
-                                    .heightIn(max = 280.dp)
-                                    .verticalScroll(rememberScrollState()),
-                            ) {
-                                candidates.forEach { candidate ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { mergeTarget = candidate }
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        RadioButton(
-                                            selected = mergeTarget?.id == candidate.id,
-                                            onClick = { mergeTarget = candidate },
-                                        )
-                                        Spacer(Modifier.size(8.dp))
-                                        IconBadge(
-                                            icon = categoryIcon(candidate.icon),
-                                            color = Color(candidate.color),
-                                            size = 32.dp,
-                                            iconSize = 16.dp,
-                                        )
-                                        Spacer(Modifier.size(8.dp))
-                                        Text(
-                                            candidate.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { hardConfirm = true }) {
-                                Text("直接删除", color = Fen.colors.expense)
-                            }
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = {
-                                mergeSource = null
-                                mergeTarget = null
-                            }) { Text("取消", color = Fen.colors.inkSoft) }
-                            TextButton(
-                                enabled = mergeTarget != null,
-                                onClick = {
-                                    if (mergeTarget != null) {
-                                        mergeConfirm = true
-                                    }
-                                },
-                            ) { Text("转移并删除") }
-                        }
-                    } else {
-                        Text(
-                            "删除「${source.name}」及 $used 条记录？",
-                            style = MaterialTheme.typography.headlineSmall,
+                    }
+                    !hardConfirm -> Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FenTextAction("直接删除", { hardConfirm = true }, tone = FenTextTone.Danger)
+                        Spacer(Modifier.weight(1f))
+                        FenTextAction("取消", {
+                            mergeSource = null
+                            mergeTarget = null
+                        })
+                        FenButton(
+                            text = "转移并删除",
+                            onClick = { if (mergeTarget != null) mergeConfirm = true },
+                            enabled = mergeTarget != null,
+                            height = 44.dp,
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "这些记录会一起删除，且无法恢复。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Fen.colors.inkSoft,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { hardConfirm = false }) {
-                                Text("取消", color = Fen.colors.inkSoft)
-                            }
-                            TextButton(onClick = {
+                    }
+                    else -> Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        FenTextAction("取消", { hardConfirm = false })
+                        FenButton(
+                            text = "删除",
+                            onClick = {
                                 onDeleteWithTransactions(source)
                                 mergeSource = null
                                 mergeTarget = null
                                 hardConfirm = false
-                            }) { Text("删除", color = Fen.colors.expense) }
-                        }
+                            },
+                            tone = FenButtonTone.Destructive,
+                            height = 44.dp,
+                        )
                     }
                 }
-            }
-        }
+            },
+        )
     }
 }
 
@@ -466,10 +441,10 @@ private fun DraggableCategoryRow(
             .then(
                 if (dragging) {
                     Modifier
-                        .shadow(12.dp, RoundedCornerShape(12.dp))
-                        .clip(RoundedCornerShape(12.dp))
+                        .shadow(12.dp, RoundedCornerShape(FenRadius.chip))
+                        .clip(RoundedCornerShape(FenRadius.chip))
                         .background(Fen.colors.surface)
-                        .border(1.dp, Fen.colors.divider, RoundedCornerShape(12.dp))
+                        .border(1.dp, Fen.colors.divider, RoundedCornerShape(FenRadius.chip))
                 } else {
                     Modifier
                 }
@@ -554,20 +529,13 @@ private fun CategoryEditorSheet(
     onSave: (name: String, icon: String, color: Long) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var icon by remember(initial) { mutableStateOf(initial?.icon ?: CategoryIconKeys.first()) }
     var color by remember(initial) { mutableStateOf(initial?.color ?: CategoryColorValues.first()) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Fen.colors.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Fen.colors.inkFaint) },
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+    FenSheet(onDismiss = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = FenSpacing.screenH).padding(bottom = 24.dp)) {
             Text(
                 text = if (initial == null) "新增${if (type == TxType.EXPENSE) "支出" else "收入"}分类" else "编辑分类",
                 style = MaterialTheme.typography.headlineSmall,
@@ -576,7 +544,7 @@ private fun CategoryEditorSheet(
             Spacer(Modifier.height(16.dp))
 
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(FenRadius.field),
                 color = Fen.colors.surfaceMuted,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) {
@@ -627,7 +595,7 @@ private fun CategoryEditorSheet(
                             Icon(
                                 imageVector = categoryIcon(key),
                                 contentDescription = null,
-                                tint = if (active) Color.White else Fen.colors.inkSoft,
+                                tint = if (active) readableOn(Color(color)) else Fen.colors.inkSoft,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -640,7 +608,10 @@ private fun CategoryEditorSheet(
             Spacer(Modifier.height(10.dp))
             Text("颜色", style = MaterialTheme.typography.labelLarge, color = Fen.colors.inkSoft)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 CategoryColorValues.forEach { value ->
                     val active = value == color
                     Box(
@@ -657,7 +628,7 @@ private fun CategoryEditorSheet(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (active) {
-                            Text("✓", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                            Text("✓", style = MaterialTheme.typography.labelMedium, color = readableOn(Color(color)))
                         }
                     }
                 }
@@ -665,34 +636,22 @@ private fun CategoryEditorSheet(
 
             Spacer(Modifier.height(22.dp))
 
-            Surface(
+            FenButton(
+                text = "保存",
                 onClick = { if (name.isNotBlank()) onSave(name.trim(), icon, color) },
                 enabled = name.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = if (name.isNotBlank()) Fen.colors.ink else Fen.colors.surfaceMuted,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        "保存",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (name.isNotBlank()) {
-                            if (Fen.colors.isDark) Color(0xFF15171B) else Color.White
-                        } else {
-                            Fen.colors.inkFaint
-                        },
-                    )
-                }
-            }
+                modifier = Modifier.fillMaxWidth(),
+                height = 50.dp,
+            )
 
             if (onDelete != null) {
                 Spacer(Modifier.height(8.dp))
-                TextButton(
+                FenTextAction(
+                    text = "删除分类",
                     onClick = { onDelete.invoke() },
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("删除分类", color = Fen.colors.expense)
-                }
+                    tone = FenTextTone.Danger,
+                )
             }
         }
     }

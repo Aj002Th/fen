@@ -37,12 +37,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -102,8 +104,12 @@ import app.fen.ui.screens.UpdateSheet
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenMotion
 import app.fen.ui.theme.FenTheme
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenAccent
 import app.fen.update.UpdateViewModel
 import app.fen.update.hasAvailableUpdate
+import app.fen.ui.components.FenCard
+import app.fen.ui.components.FenConfirmDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -727,25 +733,16 @@ private fun FenContent(
         }
 
         if (showDuplicateDialog && pendingDraftSave != null) {
-            AlertDialog(
-                onDismissRequest = {
+            FenConfirmDialog(
+                icon = Icons.Outlined.ContentCopy,
+                iconTint = FenAccent.amber,
+                title = "可能重复",
+                message = "已有一笔金额和时间相近的记录，仍要保存吗？",
+                confirmText = "继续保存",
+                onConfirm = { pendingDraftSave?.let { saveDraft(it) } },
+                onDismiss = {
                     showDuplicateDialog = false
                     pendingDraftSave = null
-                },
-                title = { Text("可能重复") },
-                text = { Text("已有一笔金额和时间相近的记录，仍要保存吗？") },
-                confirmButton = {
-                    TextButton(
-                        onClick = { pendingDraftSave?.let { saveDraft(it) } }
-                    ) { Text("继续保存") }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            showDuplicateDialog = false
-                            pendingDraftSave = null
-                        }
-                    ) { Text("取消") }
                 },
             )
         }
@@ -786,12 +783,15 @@ private fun FenContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.25f)),
+                    .background(Fen.colors.scrim),
                 contentAlignment = Alignment.Center,
             ) {
-                Surface(shape = RoundedCornerShape(18.dp), color = Fen.colors.surface) {
+                FenCard(
+                    radius = FenRadius.tile,
+                    contentPadding = PaddingValues(20.dp),
+                    fillWidth = false,
+                ) {
                     Row(
-                        modifier = Modifier.padding(20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(
@@ -845,7 +845,7 @@ private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAd
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(FenRadius.sheet),
             color = Fen.colors.surface,
             modifier = Modifier.weight(1f),
         ) {
@@ -869,7 +869,7 @@ private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAd
                         .offset { IntOffset(((tabWidth + gap) * slidingIndex).roundToPx(), 0) }
                         .width(tabWidth)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(FenRadius.card))
                         .background(pillColor),
                 )
                 Row(
@@ -886,7 +886,7 @@ private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAd
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(FenRadius.card))
                                 .clickable(
                                     interactionSource = remember(tab.route) { MutableInteractionSource() },
                                     indication = null,
@@ -925,7 +925,7 @@ private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAd
             Icon(
                 Icons.Outlined.Add,
                 contentDescription = "记一笔",
-                tint = if (Fen.colors.isDark) Color(0xFF15171B) else Color.White,
+                tint = Fen.colors.onInk,
                 modifier = Modifier.size(26.dp),
             )
         }
