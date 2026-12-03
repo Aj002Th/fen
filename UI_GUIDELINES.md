@@ -246,7 +246,16 @@ LazyColumn(
 ./gradlew :app:testDebugUnitTest
 ```
 
-## 11. 提交前检查
+## 11. Agent 入口
+
+- `AGENTS.md`：仓库级硬规则，OpenCode 每次会话自动加载。
+- `.agents/skills/fen-ui/SKILL.md`：做 Fen UI 时自动触发，指向本文和检查清单。
+- `.agents/skills/fen-worktree/SKILL.md`：并行开发、验收、合并、清理流程。
+- `.agents/skills/` 下只跟踪 `fen-*` 项目技能；第三方技能本地安装，不提交。
+
+规范只维护本文一份；`AGENTS.md` 和技能只做入口，不复制完整内容，避免三处漂移。
+
+## 12. 提交前检查
 
 - [ ] 没有新增裸色值 / 裸圆角
 - [ ] 页面水平内边距 20dp，卡片 22dp，弹层 28dp

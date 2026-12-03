@@ -47,8 +47,14 @@ docs/
 # Acceptance artifacts
 artifacts/
 
-# Agent skills and local tooling (installed locally, not part of the app)
-.agents/skills/
+# Agent skills: only project-owned fen-* skills are tracked.
+# Third-party/local skills and OpenCode-specific tooling stay local.
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/README.md
+!.agents/skills/fen-*/
+!.agents/skills/fen-*/**
 .opencode/
 
 # Release signing config (local only)
