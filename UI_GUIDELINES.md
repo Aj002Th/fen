@@ -168,14 +168,27 @@ FenConfirmDialog(
 自定义内容用 `FenDialog(title, message, content, actions)`；简单信息用 `FenInfoDialog`。
 不要直接使用 `AlertDialog` 或 `ModalBottomSheet`。
 
+### 状态页
+
+```kotlin
+FenState(
+    title = "这个月还没有记录",
+    message = "记下第一笔，之后这里会按天汇总",
+    actionLabel = "记一笔",
+    onAction = onAdd,
+)
+```
+
+错误/完成用 `tone = FenStateTone.Error / Success`；需要额外按钮时用 `content` 槽。
+
 ### 其它
 
 - `AmountText`：大金额 + ¥ 前缀
 - `IconBadge` / `ImageBadge` / `CircleAction`
-- `SearchField` / `SearchEntry`
+- `SearchField`
 - `DayHeader` / `TransactionRow`
 - `FenSwitch`
-- `EmptyState`
+- `FenState` / `EmptyState`（空态、错误、完成）
 - `StatsCard` / `MetricTile` / `DonutLegend`
 - `RowDivider(startInset = 64.dp)`：设置行；`70.dp`：交易行
 
@@ -201,18 +214,31 @@ LazyColumn(
 - 弹层：`FenSheet` + 20dp 水平内边距 + 24dp 底部
 - 对话框：`FenConfirmDialog` / `FenDialog`
 
+### 6.1 导航与信息架构
+
+- 根页只有「明细 / 统计」两个；两个根页右上角统一为 `[搜索] [设置]`。
+- 「+」是独立悬浮圆钮，打开全屏记账层；根页与记账层之间不增加中间页。
+- 数据操作收拢在「设置 → 数据 → 数据管理」：导入、导出、备份与云端同步、导入记录。
+- 数据管理页首先是概览：本机记录数、分类数、导入次数、上次导入、云同步状态；下面才是操作入口。
+- 设置只保留三组：**账本**（分类管理、图片导入）、**数据**（数据管理）、**应用**（统计看板、主题、本地 MCP、关于）。
+- 二级页统一 `FenTopBar`；根页不显示返回，二级页显示圆形返回。
+
 ## 7. 交互规范
 
 - **底部导航**：只有「明细 / 统计」两个根页；「+」是独立悬浮圆钮，打开全屏记账层。
-- **行点击**：能进入详情/编辑/选择的行走 `FenRow` 或 `TransactionRow(onClick)`；不可点的行不要放箭头。
-- **长按**：仅明细行长按删除；其它列表不新增长按隐藏操作。
+- **全局动作**：两个根页右上角都放「搜索 + 设置」，不要只在一页提供。
+- **交易行**：明细和搜索结果统一「点按编辑、长按删除」；不可点的行不要放箭头。
+- **长按**：只用于交易行删除，其它列表不新增长按隐藏操作。
+- **空态动作**：能直接下一步的空态必须带动作，例如「记一笔」「清除筛选」「去导入」。
 - **删除/清空/重置/关闭同步**：必须二次确认；不可逆操作 `destructive = true`；文案写清后果。
 - **底部弹层**：选择类用 `FenSheet`；多选用 `FenChip`；单选可用 `FenRow(showChevron = false) + Check`。
 - **开关**：统一 `FenSwitch`。
 - **反馈**：跨页面短提示用 Toast；页内校验用内联文案或 AddTransaction 的浮动 hint；不新增 Snackbar 体系。
 - **加载**：整页加载用居中 spinner + 文案；按钮里只改文案（「正在连接…」），不要塞 spinner。
 - **动效**：页面 260/180/120ms，页内状态 180ms；统一 `FenMotion`，不要自定义曲线。
-- **触感**：数字键盘、长按降权用 `HapticFeedbackConstants.CONFIRM`；普通点击不加。
+- **触感**：FAB、危险确认、保存成功、数字键盘用确认触感；普通行点击不加。
+- **撤销**：删除使用二次确认，不再叠加 Snackbar 撤销，避免两套机制。
+- **返回**：二级页系统返回 + 顶部圆形返回；根页返回退出应用。
 
 ## 8. 文案
 

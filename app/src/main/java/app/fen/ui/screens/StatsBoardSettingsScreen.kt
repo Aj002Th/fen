@@ -93,15 +93,18 @@ fun StatsBoardSettingsScreen(
         item { FenTopBar(title = "统计看板", onBack = onBack) }
 
         item {
-            Text(
-                text = "开关控制是否显示，拖动左侧手柄调整顺序。所有数据仍然在统计页内展开，不会进入子页面。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Fen.colors.inkSoft,
-                modifier = Modifier.padding(bottom = 6.dp),
+            SectionLabel(
+                text = "显示与顺序",
+                modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                trailing = {
+                    Text(
+                        text = "拖动排序",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Fen.colors.inkFaint,
+                    )
+                },
             )
         }
-
-        item { SectionLabel("显示与顺序", modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) }
         item {
             FenCard {
                 Column {
@@ -188,15 +191,6 @@ fun StatsBoardSettingsScreen(
                     }
                 }
             }
-        }
-
-        item {
-            Text(
-                text = "统计范围不在这里设置，直接在统计页顶部切换；3 分钟内再次进入会沿用上一次范围。",
-                style = MaterialTheme.typography.labelMedium,
-                color = Fen.colors.inkFaint,
-                modifier = Modifier.padding(top = 14.dp),
-            )
         }
 
         item {

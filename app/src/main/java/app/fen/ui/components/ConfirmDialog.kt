@@ -22,12 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
+import app.fen.util.fenConfirmHaptic
 
 /**
  * Fen 风格的确认框：白卡片、28dp 圆角、顶部彩色图标、整宽主按钮，取消在下方。
@@ -45,6 +47,7 @@ fun FenConfirmDialog(
     dismissText: String = "取消",
     destructive: Boolean = false,
 ) {
+    val view = LocalView.current
     FenDialog(
         icon = icon,
         iconTint = iconTint,
@@ -54,7 +57,10 @@ fun FenConfirmDialog(
         actions = {
             FenButton(
                 text = confirmText,
-                onClick = onConfirm,
+                onClick = {
+                    view.fenConfirmHaptic()
+                    onConfirm()
+                },
                 modifier = Modifier.fillMaxWidth(),
                 tone = if (destructive) FenButtonTone.Destructive else FenButtonTone.Primary,
                 height = 48.dp,

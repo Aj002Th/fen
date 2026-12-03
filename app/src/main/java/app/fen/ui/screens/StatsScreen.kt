@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -97,6 +98,7 @@ fun StatsScreen(
     shouldPromptForRange: () -> Boolean,
     onTouchRange: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
     var showRangePicker by remember { mutableStateOf(false) }
     var selectedTrendIndex by remember(statsMode, statsAnchor, customRange) { mutableStateOf<Int?>(null) }
@@ -152,6 +154,12 @@ fun StatsScreen(
             title = "统计",
             modifier = Modifier.padding(horizontal = FenSpacing.screenH),
             actions = {
+                CircleAction(
+                    icon = Icons.Outlined.Search,
+                    contentDescription = "搜索",
+                    onClick = onOpenSearch,
+                    tint = Fen.colors.ink,
+                )
                 CircleAction(
                     icon = Icons.Outlined.Settings,
                     contentDescription = "设置",

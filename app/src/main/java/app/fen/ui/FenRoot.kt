@@ -67,6 +67,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,6 +94,7 @@ import app.fen.ui.screens.AboutScreen
 import app.fen.ui.screens.BackupScreen
 import app.fen.ui.screens.BillsScreen
 import app.fen.ui.screens.CategoryManagerScreen
+import app.fen.ui.screens.DataManagementScreen
 import app.fen.ui.screens.ExportScreen
 import app.fen.ui.screens.ImportHistoryScreen
 import app.fen.ui.screens.ImportScreen
@@ -104,6 +108,7 @@ import app.fen.ui.screens.UpdateSheet
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenMotion
 import app.fen.ui.theme.FenTheme
+import app.fen.util.fenTapHaptic
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenAccent
 import app.fen.update.UpdateViewModel
@@ -204,6 +209,8 @@ private fun FenContent(
     val updateViewModel: UpdateViewModel = viewModel()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -346,6 +353,9 @@ private fun FenContent(
 
     LaunchedEffect(showAdd, draftBill, batchEditIndex) {
         if (showAdd || draftBill != null || batchEditIndex != null) {
+            // 从搜索页/备注框进入记账层时先收键盘，避免 IME 把底部按钮挤扁。
+            focusManager.clearFocus()
+            keyboard?.hide()
             addOffset.animateTo(0f, fenFloat)
         }
     }
@@ -428,6 +438,10 @@ private fun FenContent(
                             },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenSettings = { navController.navigate("settings") },
+                            onAdd = {
+                                editingTx = null
+                                showAdd = true
+                            },
                         )
                     }
                 }
@@ -453,6 +467,7 @@ private fun FenContent(
                             shouldPromptForRange = viewModel::shouldPromptForStatsRange,
                             onTouchRange = viewModel::touchStatsRange,
                             onOpenSettings = { navController.navigate("settings") },
+                            onOpenSearch = { navController.navigate("search") },
                         )
                     }
                 }
@@ -465,9 +480,7 @@ private fun FenContent(
                             onOpenCategories = { navController.navigate("categories") },
                             onOpenMcp = { navController.navigate("mcp") },
                             onOpenStatsBoard = { navController.navigate("stats-board") },
-                            onOpenImport = { navController.navigate("import") },
-                            onOpenExport = { navController.navigate("export") },
-                            onOpenBackup = { navController.navigate("backup") },
+                            onOpenData = { navController.navigate("data") },
                             onOpenImageImport = {
                                 imagePicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -494,6 +507,27 @@ private fun FenContent(
                             onSaveHistory = viewModel::addSearchHistory,
                             onClearHistory = viewModel::clearSearchHistory,
                             onBack = { navController.popBackStack() },
+                            onEdit = { tx ->
+                                editingTx = tx
+                                showAdd = true
+                            },
+                            onDelete = viewModel::delete,
+                        )
+                    }
+                }
+                composable("data") {
+                    FenPage {
+                        DataManagementScreen(
+                            transactionCount = snapshot.transactions.size,
+                            categoryCount = snapshot.categories.size,
+                            batchCount = batches.size,
+                            lastImportAt = batches.maxOfOrNull { it.createdAt },
+                            cloudState = cloudSync,
+                            onBack = { navController.popBackStack() },
+                            onOpenImport = { navController.navigate("import") },
+                            onOpenExport = { navController.navigate("export") },
+                            onOpenBackup = { navController.navigate("backup") },
+                            onOpenImportHistory = { navController.navigate("import-history") },
                         )
                     }
                 }
@@ -598,6 +632,7 @@ private fun FenContent(
                             batches = batches,
                             onBack = { navController.popBackStack() },
                             onDelete = viewModel::deleteImportBatch,
+                            onOpenImport = { navController.navigate("import") },
                         )
                     }
                 }
@@ -837,6 +872,7 @@ private fun FenPage(content: @Composable () -> Unit) {
 
 @Composable
 private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAdd: () -> Unit) {
+    val view = LocalView.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -919,7 +955,10 @@ private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAd
                 .size(56.dp)
                 .clip(CircleShape)
                 .background(Fen.colors.ink)
-                .clickable(onClick = onAdd),
+                .clickable {
+                    view.fenTapHaptic()
+                    onAdd()
+                },
             contentAlignment = Alignment.Center,
         ) {
             Icon(

@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Sort
@@ -67,6 +68,7 @@ import app.fen.ui.components.DayHeader
 import app.fen.ui.components.EmptyState
 import app.fen.ui.components.FenCard
 import app.fen.ui.components.FenChip
+import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SearchField
 import app.fen.ui.components.SectionLabel
@@ -110,6 +112,8 @@ fun SearchScreen(
     onSaveHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
     onBack: () -> Unit,
+    onEdit: (Tx) -> Unit,
+    onDelete: (Tx) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     var typeFilter by remember { mutableStateOf(TypeFilter.ALL) }
@@ -117,6 +121,7 @@ fun SearchScreen(
     var amountFilter by remember { mutableStateOf(AmountFilter.ANY) }
     var sortFilter by remember { mutableStateOf(SortFilter.TIME) }
     var openFilter by remember { mutableStateOf<FilterKind?>(null) }
+    var pendingDelete by remember { mutableStateOf<Tx?>(null) }
 
     val categories = remember(snapshot.categories) { snapshot.categories.associateBy { it.id } }
     val focusRequester = remember { FocusRequester() }
@@ -371,6 +376,17 @@ fun SearchScreen(
             EmptyState(
                 title = "没有找到相关记录",
                 subtitle = "换个关键词或放宽筛选条件试试",
+                actionLabel = "清除筛选",
+                onAction = {
+                    query = ""
+                    typeFilter = TypeFilter.ALL
+                    timeFilter = TimeFilter.ALL
+                    amountFilter = AmountFilter.ANY
+                    sortFilter = SortFilter.TIME
+                    openFilter = null
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                },
             )
         } else if (sortFilter == SortFilter.AMOUNT) {
             LazyColumn(
@@ -392,6 +408,12 @@ fun SearchScreen(
                         tint = Color(category?.color ?: CategoryStyle.neutral),
                         type = tx.type,
                         amount = tx.amount,
+                        onClick = {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                            onEdit(tx)
+                        },
+                        onLongClick = { pendingDelete = tx },
                     )
                 }
             }
@@ -426,6 +448,8 @@ fun SearchScreen(
                                         tint = Color(category?.color ?: CategoryStyle.neutral),
                                         type = tx.type,
                                         amount = tx.amount,
+                                        onClick = { onEdit(tx) },
+                                        onLongClick = { pendingDelete = tx },
                                     )
                                     if (index != items.lastIndex) RowDivider(startInset = 70.dp)
                                 }
@@ -436,6 +460,22 @@ fun SearchScreen(
                 }
             }
         }
+    }
+
+    pendingDelete?.let { tx ->
+        FenConfirmDialog(
+            icon = Icons.Outlined.Delete,
+            iconTint = Fen.colors.expense,
+            title = "删除这笔记录？",
+            message = "删除后无法恢复。",
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = {
+                onDelete(tx)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
+        )
     }
 }
 

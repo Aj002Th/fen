@@ -103,6 +103,8 @@ import app.fen.ui.components.SectionLabel
 import app.fen.ui.components.Segmented
 import app.fen.ui.components.FenSheet
 import app.fen.ui.components.FenSwitch
+import app.fen.ui.components.FenState
+import app.fen.ui.components.FenStateTone
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenAccent
 import app.fen.ui.theme.FenSpacing
@@ -618,25 +620,16 @@ private fun Busy(text: String, subtitle: String) {
 
 @Composable
 private fun ErrorState(message: String, onBack: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        FenCard {
-            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    Icons.Outlined.ErrorOutline,
-                    contentDescription = null,
-                    tint = Fen.colors.expense,
-                    modifier = Modifier.size(34.dp),
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(18.dp))
-                FenButton("返回", onClick = onBack, tone = FenButtonTone.Secondary)
-            }
-        }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        FenState(
+            title = "导入失败",
+            message = message,
+            icon = Icons.Outlined.ErrorOutline,
+            tone = FenStateTone.Error,
+            actionLabel = "返回",
+            onAction = onBack,
+            modifier = Modifier.padding(28.dp),
+        )
     }
 }
 
@@ -1054,29 +1047,14 @@ private fun DoneState(
     val outcome = state.outcome
     val restored = state.restored
     val undone = state.undone
-    Column(
-        Modifier.fillMaxSize().padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            Icons.Outlined.CheckCircle,
-            contentDescription = null,
-            tint = if (undone) Fen.colors.inkFaint else Fen.colors.income,
-            modifier = Modifier.size(48.dp),
-        )
-        Spacer(Modifier.height(14.dp))
-        Text(
-            when {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        FenState(
+            title = when {
                 undone -> "已撤销这次导入"
                 restored != null -> "备份已恢复"
                 else -> "导入完成"
             },
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            when {
+            message = when {
                 undone -> "这次导入写入的流水已全部删除，导入时新建的分类会保留"
                 restored != null -> "共写回 $restored 条流水"
                 outcome == null -> ""
@@ -1084,29 +1062,31 @@ private fun DoneState(
                 else -> "已导入 ${outcome.imported} 条流水" +
                     if (outcome.newCategories > 0) " · 新建 ${outcome.newCategories} 个分类" else ""
             },
-            style = MaterialTheme.typography.bodyLarge,
-            color = Fen.colors.inkSoft,
-            textAlign = TextAlign.Center,
+            icon = Icons.Outlined.CheckCircle,
+            tone = if (undone) FenStateTone.Neutral else FenStateTone.Success,
+            titleStyle = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(28.dp),
+            content = {
+                if (!undone && outcome != null && outcome.skipped > 0) {
+                    Text(
+                        "跳过 ${outcome.skipped} 条",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Fen.colors.inkFaint,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+                FenButton("完成", onClick = onDone, modifier = Modifier.fillMaxWidth())
+                if (!undone && outcome?.batchId != null) {
+                    Spacer(Modifier.height(10.dp))
+                    FenButton(
+                        text = "撤销这次导入",
+                        onClick = onUndo,
+                        tone = FenButtonTone.SecondaryDanger,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
         )
-        if (!undone && outcome != null && outcome.skipped > 0) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "跳过 ${outcome.skipped} 条",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Fen.colors.inkFaint,
-            )
-        }
-        Spacer(Modifier.height(26.dp))
-        FenButton("完成", onClick = onDone, modifier = Modifier.fillMaxWidth())
-        if (!undone && outcome?.batchId != null) {
-            Spacer(Modifier.height(10.dp))
-            FenButton(
-                text = "撤销这次导入",
-                onClick = onUndo,
-                tone = FenButtonTone.SecondaryDanger,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
     }
 }
 

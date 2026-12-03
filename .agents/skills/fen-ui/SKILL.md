@@ -12,7 +12,8 @@ Fen 的 UI 规范在仓库根目录 `UI_GUIDELINES.md`（唯一事实来源）�
 - 颜色只用 `Fen.colors`、`FenAccent`、`readableOn()`；禁止裸 `Color(0x…)`、`Color.White/Black`。
 - 圆角只用 `FenRadius`：micro 8 / chipInner 10 / chip 12 / field 14 / tile 16 / card 22 / sheet 28；禁止裸数字。
 - 间距用 `FenSpacing`：页面 20，底部 32（有底栏 96），卡片 18，行 14/12；尺寸用 `FenSize`。
-- 页面头：根页 `PageHeader`，二级页 `FenTopBar`；设置行 `FenRow`；卡片 `FenCard`；交易行 `TransactionRow`。
+- 页面头：根页 `PageHeader`，二级页 `FenTopBar`；根页右上角统一「搜索 + 设置」；设置行 `FenRow`；卡片 `FenCard`；交易行 `TransactionRow`。
+- 交易行统一「点按编辑、长按删除」；空态/错误/完成态用 `FenState`，能下一步就带动作。
 - 按钮 `FenButton` / `FenTextAction`；Chip `FenChip`；弹层 `FenSheet`；对话框 `FenDialog/FenConfirmDialog/FenInfoDialog`；开关 `FenSwitch`。
 - 主按钮 ink + onInk；危险确认 expense + `destructive = true`；link 只做文字。
 - 金额和数字加 `.money()`。

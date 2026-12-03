@@ -654,7 +654,8 @@ def cmd_accept(args: argparse.Namespace) -> int:
 
     def settings() -> str:
         session.tap("设置")
-        session.wait_text("主题", timeout=10)
+        session.wait_text("数据管理", timeout=10)
+        session.wait_text("主题", timeout=5)
         session.scroll_to("关于")
         session.shot("08-settings.png")
         return ""
