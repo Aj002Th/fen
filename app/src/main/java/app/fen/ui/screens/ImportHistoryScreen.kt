@@ -47,6 +47,7 @@ fun ImportHistoryScreen(
     batches: List<ImportBatch>,
     onBack: () -> Unit,
     onDelete: (String) -> Unit,
+    onOpenImport: () -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<ImportBatch?>(null) }
 
@@ -65,6 +66,8 @@ fun ImportHistoryScreen(
                 EmptyState(
                     title = "还没有导入过",
                     subtitle = "导入 iCost 账单或从备份恢复后会在这里留下记录",
+                    actionLabel = "去导入",
+                    onAction = onOpenImport,
                 )
             }
         } else {

@@ -15,14 +15,12 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,9 +54,7 @@ fun SettingsScreen(
     onOpenCategories: () -> Unit,
     onOpenMcp: () -> Unit = {},
     onOpenStatsBoard: () -> Unit,
-    onOpenImport: () -> Unit,
-    onOpenExport: () -> Unit,
-    onOpenBackup: () -> Unit,
+    onOpenData: () -> Unit,
     devUnlocked: Boolean,
     hasUpdate: Boolean,
     onOpenAbout: () -> Unit,
@@ -81,7 +77,7 @@ fun SettingsScreen(
     ) {
         item { FenTopBar(title = "设置", onBack = onBack) }
 
-        item { SectionLabel("记账", modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) }
+        item { SectionLabel("账本", modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) }
         item {
             FenCard {
                 Column {
@@ -92,7 +88,7 @@ fun SettingsScreen(
                         tint = FenAccent.amber,
                         onClick = onOpenCategories,
                     )
-                    RowDivider(startInset = 64.dp)
+                    RowDivider()
                     FenRow(
                         title = "图片导入",
                         subtitle = "支持一次选择多张账单截图",
@@ -104,102 +100,65 @@ fun SettingsScreen(
             }
         }
 
-        item { SectionLabel("统计", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp)) }
-        item {
-            FenCard {
-                FenRow(
-                    title = "统计看板",
-                    subtitle = "显示项、排序与明细选项",
-                    icon = Icons.Outlined.Tune,
-                    tint = FenAccent.blue,
-                    onClick = onOpenStatsBoard,
-                )
-            }
-        }
-
-        item { SectionLabel("外观", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp)) }
-        item {
-            FenCard {
-                FenRow(
-                    title = "主题",
-                    subtitle = when (themeMode) {
-                        1 -> "浅色"
-                        2 -> "深色"
-                        else -> "跟随系统"
-                    },
-                    icon = Icons.Outlined.DarkMode,
-                    tint = FenAccent.gray,
-                    onClick = { showThemeDialog = true },
-                )
-            }
-        }
-
         item { SectionLabel("数据", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp)) }
         item {
             FenCard {
                 FenRow(
-                    title = "导入",
-                    subtitle = "账单导入与来源选择",
-                    icon = Icons.Outlined.Download,
-                    tint = FenAccent.amber,
-                    onClick = onOpenImport,
-                )
-            }
-        }
-        item { Spacer(Modifier.height(8.dp)) }
-        item {
-            FenCard {
-                FenRow(
-                    title = "导出",
-                    subtitle = "按条件筛选后分享 CSV",
-                    icon = Icons.Outlined.Upload,
-                    tint = FenAccent.blue,
-                    onClick = onOpenExport,
-                )
-            }
-        }
-        item { Spacer(Modifier.height(8.dp)) }
-        item {
-            FenCard {
-                FenRow(
-                    title = "备份",
-                    subtitle = "完整备份与恢复（JSON）",
-                    icon = Icons.Outlined.Restore,
+                    title = "数据管理",
+                    subtitle = "导入、导出、备份与云端同步",
+                    icon = Icons.Outlined.FolderOpen,
                     tint = FenAccent.purple,
-                    onClick = onOpenBackup,
+                    onClick = onOpenData,
                 )
             }
         }
 
-        item { SectionLabel("扩展", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp)) }
+        item { SectionLabel("应用", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp)) }
         item {
             FenCard {
-                FenRow(
-                    title = "本地 MCP",
-                    subtitle = "让 AI 在你的局域网里读写账本",
-                    icon = Icons.Outlined.Link,
-                    tint = FenAccent.blue,
-                    onClick = onOpenMcp,
-                )
-            }
-        }
-
-        item { SectionLabel("关于", modifier = Modifier.padding(top = FenSpacing.sectionTop, bottom = 8.dp)) }
-        item {
-            FenCard {
-                FenRow(
-                    title = "Fen",
-                    subtitle = "版本 ${UpdateVersion.normalize(BuildConfig.VERSION_NAME)}",
-                    icon = Icons.Outlined.Info,
-                    tint = FenAccent.red,
-                    onClick = onOpenAbout,
-                    trailing = {
-                        if (hasUpdate) {
-                            DotBadge()
-                            Spacer(Modifier.size(8.dp))
-                        }
-                    },
-                )
+                Column {
+                    FenRow(
+                        title = "统计看板",
+                        subtitle = "显示项、排序与明细选项",
+                        icon = Icons.Outlined.Tune,
+                        tint = FenAccent.blue,
+                        onClick = onOpenStatsBoard,
+                    )
+                    RowDivider()
+                    FenRow(
+                        title = "主题",
+                        subtitle = when (themeMode) {
+                            1 -> "浅色"
+                            2 -> "深色"
+                            else -> "跟随系统"
+                        },
+                        icon = Icons.Outlined.DarkMode,
+                        tint = FenAccent.gray,
+                        onClick = { showThemeDialog = true },
+                    )
+                    RowDivider()
+                    FenRow(
+                        title = "本地 MCP",
+                        subtitle = "让 AI 在你的局域网里读写账本",
+                        icon = Icons.Outlined.Link,
+                        tint = FenAccent.blue,
+                        onClick = onOpenMcp,
+                    )
+                    RowDivider()
+                    FenRow(
+                        title = "关于",
+                        subtitle = "Fen · 版本 ${UpdateVersion.normalize(BuildConfig.VERSION_NAME)}",
+                        icon = Icons.Outlined.Info,
+                        tint = FenAccent.red,
+                        onClick = onOpenAbout,
+                        trailing = {
+                            if (hasUpdate) {
+                                DotBadge()
+                                Spacer(Modifier.size(8.dp))
+                            }
+                        },
+                    )
+                }
             }
         }
 
@@ -215,7 +174,7 @@ fun SettingsScreen(
                             tint = FenAccent.cyan,
                             onClick = { showSeedConfirm = true },
                         )
-                        RowDivider(startInset = 64.dp)
+                        RowDivider()
                         FenRow(
                             title = "清空全部记录",
                             subtitle = "保留分类，仅删除流水",

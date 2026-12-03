@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -344,45 +346,31 @@ fun SearchField(
     }
 }
 
-/* ---------------------------------- 搜索入口 ---------------------------------- */
+/* ---------------------------------- 空态 / 状态 ---------------------------------- */
 
-/** 不可编辑的搜索入口（点击进入搜索页），和 SearchField 共用同一视觉。 */
+enum class FenStateTone { Neutral, Success, Error }
+
+/**
+ * 统一空态/错误态/完成态：图标 + 标题 + 说明 + 可选动作。
+ * 页面不要再自己拼一套空态。
+ */
 @Composable
-fun SearchEntry(
-    text: String,
-    onClick: () -> Unit,
+fun FenState(
+    title: String,
+    message: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Outlined.Inbox,
+    tone: FenStateTone = FenStateTone.Neutral,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(FenRadius.field),
-        color = Fen.colors.surfaceMuted,
-        modifier = modifier.fillMaxWidth().height(44.dp),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Outlined.Search,
-                contentDescription = null,
-                tint = Fen.colors.inkSoft,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.size(8.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = Fen.colors.inkFaint,
-            )
-        }
+    val tint = when (tone) {
+        FenStateTone.Neutral -> Fen.colors.inkSoft
+        FenStateTone.Success -> Fen.colors.income
+        FenStateTone.Error -> Fen.colors.expense
     }
-}
-
-/* ---------------------------------- 空态 ---------------------------------- */
-
-@Composable
-fun EmptyState(title: String, subtitle: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxWidth().padding(vertical = 72.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -391,16 +379,58 @@ fun EmptyState(title: String, subtitle: String, modifier: Modifier = Modifier) {
             Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(Fen.colors.surfaceMuted),
+                .background(tint.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text("🌱", fontSize = 28.sp)
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(28.dp),
+            )
         }
         Spacer(Modifier.height(14.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Fen.colors.ink)
+        Text(title, style = titleStyle, color = Fen.colors.ink)
         Spacer(Modifier.height(2.dp))
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Fen.colors.inkSoft)
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Fen.colors.inkSoft,
+            textAlign = TextAlign.Center,
+        )
+        if (content != null) {
+            Spacer(Modifier.height(12.dp))
+            content()
+        }
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(10.dp))
+            FenTextAction(
+                text = actionLabel,
+                onClick = onAction,
+                tone = FenTextTone.Link,
+            )
+        }
     }
+}
+
+/** 旧调用保留，内部走 [FenState]。 */
+@Composable
+fun EmptyState(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Outlined.Inbox,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    FenState(
+        title = title,
+        message = subtitle,
+        modifier = modifier,
+        icon = icon,
+        actionLabel = actionLabel,
+        onAction = onAction,
+    )
 }
 
 /* ---------------------------------- 分段 ---------------------------------- */

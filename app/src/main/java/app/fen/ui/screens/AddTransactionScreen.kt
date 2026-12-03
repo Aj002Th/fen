@@ -208,6 +208,7 @@ fun AddTransactionScreen(
 
     fun submit(andContinue: Boolean) {
         val category = selectedCategoryId ?: return
+        buzz()
         onSave(type, amountMinor, category, note, dateTime, andContinue)
         if (andContinue) {
             amountText = ""

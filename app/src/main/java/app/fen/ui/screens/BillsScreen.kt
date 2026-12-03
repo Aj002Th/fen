@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,7 +51,6 @@ import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.components.MonthBar
 import app.fen.ui.components.PageHeader
 import app.fen.ui.components.RowDivider
-import app.fen.ui.components.SearchEntry
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.components.TransactionRow
 import app.fen.ui.icons.categoryIcon
@@ -74,6 +74,7 @@ fun BillsScreen(
     onEdit: (Tx) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
+    onAdd: () -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<Tx?>(null) }
 
@@ -89,6 +90,12 @@ fun BillsScreen(
             modifier = Modifier.padding(horizontal = FenSpacing.screenH),
             actions = {
                 CircleAction(
+                    icon = Icons.Outlined.Search,
+                    contentDescription = "搜索",
+                    onClick = onOpenSearch,
+                    tint = Fen.colors.ink,
+                )
+                CircleAction(
                     icon = Icons.Outlined.Settings,
                     contentDescription = "设置",
                     onClick = onOpenSettings,
@@ -97,13 +104,7 @@ fun BillsScreen(
             },
         )
 
-        SearchEntry(
-            text = "搜索备注、分类或金额",
-            onClick = onOpenSearch,
-            modifier = Modifier.padding(horizontal = FenSpacing.screenH),
-        )
-
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(4.dp))
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -158,7 +159,9 @@ fun BillsScreen(
                 item {
                     EmptyState(
                         title = "这个月还没有记录",
-                        subtitle = "点右下角「+」记下第一笔",
+                        subtitle = "记下第一笔，之后这里会按天汇总",
+                        actionLabel = "记一笔",
+                        onAction = onAdd,
                     )
                 }
             }
