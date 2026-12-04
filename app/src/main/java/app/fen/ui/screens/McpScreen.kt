@@ -25,12 +25,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,6 +75,7 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSpacing
 import app.fen.R
+import app.fen.ui.icons.FenIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -275,7 +270,7 @@ fun McpScreen(
                         color = Fen.colors.inkSoft,
                     )
                 }
-                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Fen.colors.inkFaint, modifier = Modifier.size(18.dp))
+                Icon(FenIcons.ChevronRight, contentDescription = null, tint = Fen.colors.inkFaint, modifier = Modifier.size(18.dp))
             }
         }
 
@@ -349,7 +344,7 @@ fun McpScreen(
 
     if (showReset) {
         FenConfirmDialog(
-            icon = Icons.Outlined.RestartAlt,
+            icon = FenIcons.RestartAlt,
             iconTint = Fen.colors.expense,
             title = "重置 token？",
             message = "所有已配置的客户端会立即断开，需要用新 token 重新配置。",
@@ -576,7 +571,7 @@ private fun OptionSheet(
                     )
                     if (active) {
                         Icon(
-                            Icons.Rounded.Check,
+                            FenIcons.Check,
                             contentDescription = null,
                             tint = Fen.colors.ink,
                             modifier = Modifier.size(18.dp),

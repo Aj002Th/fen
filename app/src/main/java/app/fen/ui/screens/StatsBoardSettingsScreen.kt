@@ -19,10 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +60,7 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenAccent
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSpacing
+import app.fen.ui.icons.FenIcons
 
 @Composable
 fun StatsBoardSettingsScreen(
@@ -208,7 +205,7 @@ fun StatsBoardSettingsScreen(
 
     if (showResetConfirm) {
         FenConfirmDialog(
-            icon = Icons.Outlined.RestartAlt,
+            icon = FenIcons.RestartAlt,
             iconTint = FenAccent.blue,
             title = "恢复默认看板？",
             message = "会恢复默认顺序、全部显示，并把排行数量改回 5、汇总表恢复隐藏无记录行。",
@@ -281,10 +278,10 @@ private fun DraggableSectionRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.DragIndicator,
+                    imageVector = FenIcons.DragIndicator,
                     contentDescription = "拖动排序${section.title}",
                     tint = if (dragging) Fen.colors.ink else Fen.colors.inkSoft,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Spacer(Modifier.width(8.dp))

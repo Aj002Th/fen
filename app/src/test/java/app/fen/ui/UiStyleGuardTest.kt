@@ -22,6 +22,7 @@ class UiStyleGuardTest {
         "theme/Dimens.kt",
         "components/FenSheet.kt",
         "components/FenButton.kt",
+        "icons/FenIcons.kt",
     )
 
     @Test
@@ -45,6 +46,9 @@ class UiStyleGuardTest {
                     }
                     if (line.contains("ModalBottomSheet(")) {
                         offenders += "$where  <- 请用 FenSheet"
+                    }
+                    if (Regex("""\bIcons\.|MaterialSymbols\.""").containsMatchIn(line)) {
+                        offenders += "$where  <- 图标请从 FenIcons 取，不要直接依赖图标库"
                     }
                 }
             }

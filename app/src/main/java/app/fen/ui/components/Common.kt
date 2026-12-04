@@ -23,12 +23,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -61,6 +55,7 @@ import app.fen.ui.theme.FenSpacing
 import app.fen.ui.theme.money
 import app.fen.ui.theme.readableOn
 import app.fen.util.formatMoney
+import app.fen.ui.icons.FenIcons
 
 /* ---------------------------------- 金额 ---------------------------------- */
 
@@ -254,7 +249,7 @@ fun MonthBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircleAction(
-            icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+            icon = FenIcons.KeyboardArrowLeft,
             contentDescription = "上一月",
             onClick = onPrev,
         )
@@ -264,7 +259,7 @@ fun MonthBar(
             modifier = Modifier.padding(horizontal = 12.dp),
         )
         CircleAction(
-            icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            icon = FenIcons.KeyboardArrowRight,
             contentDescription = "下一月",
             onClick = onNext,
         )
@@ -294,7 +289,7 @@ fun SearchField(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Outlined.Search,
+                FenIcons.Search,
                 contentDescription = null,
                 tint = Fen.colors.inkSoft,
                 modifier = Modifier.size(18.dp),
@@ -333,7 +328,7 @@ fun SearchField(
             )
             if (value.isNotEmpty()) {
                 Icon(
-                    Icons.Outlined.Close,
+                    FenIcons.Close,
                     contentDescription = "清空搜索",
                     tint = Fen.colors.inkFaint,
                     modifier = Modifier
@@ -359,7 +354,7 @@ fun FenState(
     title: String,
     message: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Outlined.Inbox,
+    icon: ImageVector = FenIcons.Inbox,
     tone: FenStateTone = FenStateTone.Neutral,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
@@ -419,7 +414,7 @@ fun EmptyState(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Outlined.Inbox,
+    icon: ImageVector = FenIcons.Inbox,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {

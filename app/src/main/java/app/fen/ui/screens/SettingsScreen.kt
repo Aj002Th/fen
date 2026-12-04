@@ -9,19 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +32,7 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenAccent
 import app.fen.ui.theme.FenSpacing
 import app.fen.update.UpdateVersion
+import app.fen.ui.icons.FenIcons
 
 @Composable
 fun SettingsScreen(
@@ -84,7 +72,7 @@ fun SettingsScreen(
                     FenRow(
                         title = "分类管理",
                         subtitle = "新增、编辑图标与颜色",
-                        icon = Icons.Outlined.Category,
+                        icon = FenIcons.Category,
                         tint = FenAccent.amber,
                         onClick = onOpenCategories,
                     )
@@ -92,7 +80,7 @@ fun SettingsScreen(
                     FenRow(
                         title = "图片导入",
                         subtitle = "支持一次选择多张账单截图",
-                        icon = Icons.Outlined.PhotoLibrary,
+                        icon = FenIcons.PhotoLibrary,
                         tint = FenAccent.blue,
                         onClick = onOpenImageImport,
                     )
@@ -106,7 +94,7 @@ fun SettingsScreen(
                 FenRow(
                     title = "数据管理",
                     subtitle = "导入、导出、备份与云端同步",
-                    icon = Icons.Outlined.FolderOpen,
+                    icon = FenIcons.FolderOpen,
                     tint = FenAccent.purple,
                     onClick = onOpenData,
                 )
@@ -120,7 +108,7 @@ fun SettingsScreen(
                     FenRow(
                         title = "统计看板",
                         subtitle = "显示项、排序与明细选项",
-                        icon = Icons.Outlined.Tune,
+                        icon = FenIcons.Tune,
                         tint = FenAccent.blue,
                         onClick = onOpenStatsBoard,
                     )
@@ -132,7 +120,7 @@ fun SettingsScreen(
                             2 -> "深色"
                             else -> "跟随系统"
                         },
-                        icon = Icons.Outlined.DarkMode,
+                        icon = FenIcons.DarkMode,
                         tint = FenAccent.gray,
                         onClick = { showThemeDialog = true },
                     )
@@ -140,7 +128,7 @@ fun SettingsScreen(
                     FenRow(
                         title = "本地 MCP",
                         subtitle = "让 AI 在你的局域网里读写账本",
-                        icon = Icons.Outlined.Link,
+                        icon = FenIcons.Link,
                         tint = FenAccent.blue,
                         onClick = onOpenMcp,
                     )
@@ -148,7 +136,7 @@ fun SettingsScreen(
                     FenRow(
                         title = "关于",
                         subtitle = "Fen · 版本 ${UpdateVersion.normalize(BuildConfig.VERSION_NAME)}",
-                        icon = Icons.Outlined.Info,
+                        icon = FenIcons.Info,
                         tint = FenAccent.red,
                         onClick = onOpenAbout,
                         trailing = {
@@ -170,7 +158,7 @@ fun SettingsScreen(
                         FenRow(
                             title = "生成示例数据",
                             subtitle = "最近 6 个月 · 400 条",
-                            icon = Icons.Outlined.BugReport,
+                            icon = FenIcons.BugReport,
                             tint = FenAccent.cyan,
                             onClick = { showSeedConfirm = true },
                         )
@@ -178,7 +166,7 @@ fun SettingsScreen(
                         FenRow(
                             title = "清空全部记录",
                             subtitle = "保留分类，仅删除流水",
-                            icon = Icons.Outlined.Delete,
+                            icon = FenIcons.Delete,
                             tint = FenAccent.red,
                             onClick = { showClearConfirm = true },
                         )
@@ -207,7 +195,7 @@ fun SettingsScreen(
                         trailing = {
                             if (themeMode == mode) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Check,
+                                    imageVector = FenIcons.Check,
                                     contentDescription = null,
                                     tint = Fen.colors.link,
                                     modifier = Modifier.size(20.dp),
@@ -222,7 +210,7 @@ fun SettingsScreen(
 
     if (showSeedConfirm) {
         FenConfirmDialog(
-            icon = Icons.Outlined.Science,
+            icon = FenIcons.Science,
             iconTint = FenAccent.blue,
             title = "生成示例数据？",
             message = "会插入约 400 条最近 6 个月的记录，用于验收界面与统计。",
@@ -237,7 +225,7 @@ fun SettingsScreen(
 
     if (showClearConfirm) {
         FenConfirmDialog(
-            icon = Icons.Outlined.DeleteSweep,
+            icon = FenIcons.DeleteSweep,
             iconTint = Fen.colors.expense,
             title = "清空全部记录？",
             message = "只删除流水，分类会保留。此操作不可恢复。",

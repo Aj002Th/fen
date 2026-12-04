@@ -36,10 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -83,6 +79,7 @@ import app.fen.util.formatMoney
 import app.fen.util.parseAmountToMinor
 import app.fen.util.toAmountInput
 import app.fen.util.toLocalDateTime
+import app.fen.ui.icons.FenIcons
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -231,7 +228,7 @@ fun AddTransactionScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircleAction(
-                    icon = Icons.Outlined.Close,
+                    icon = FenIcons.Close,
                     contentDescription = "关闭",
                     onClick = onClose,
                     tint = Fen.colors.ink,
@@ -584,7 +581,7 @@ private fun ManageCategoriesTile(onClick: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Add,
+                    imageVector = FenIcons.Add,
                     contentDescription = "管理分类",
                     tint = Fen.colors.inkSoft,
                     modifier = Modifier.size(20.dp),
@@ -613,7 +610,7 @@ private fun DateTimeChip(dateTime: LocalDateTime, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Outlined.Schedule,
+                FenIcons.Schedule,
                 contentDescription = null,
                 tint = Fen.colors.inkSoft,
                 modifier = Modifier.size(12.dp),

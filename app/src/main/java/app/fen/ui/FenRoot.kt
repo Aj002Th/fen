@@ -40,11 +40,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.PieChart
-import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -115,6 +110,7 @@ import app.fen.update.UpdateViewModel
 import app.fen.update.hasAvailableUpdate
 import app.fen.ui.components.FenCard
 import app.fen.ui.components.FenConfirmDialog
+import app.fen.ui.icons.FenIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -158,8 +154,8 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.rootEnterOrNone(
     }
 
 private val tabs = listOf(
-    Tab("bills", "明细", Icons.Outlined.ReceiptLong),
-    Tab("stats", "统计", Icons.Outlined.PieChart),
+    Tab("bills", "明细", FenIcons.ReceiptLong),
+    Tab("stats", "统计", FenIcons.PieChart),
 )
 
 @Composable
@@ -769,7 +765,7 @@ private fun FenContent(
 
         if (showDuplicateDialog && pendingDraftSave != null) {
             FenConfirmDialog(
-                icon = Icons.Outlined.ContentCopy,
+                icon = FenIcons.ContentCopy,
                 iconTint = FenAccent.amber,
                 title = "可能重复",
                 message = "已有一笔金额和时间相近的记录，仍要保存吗？",
@@ -962,10 +958,10 @@ private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAd
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Outlined.Add,
+                FenIcons.Add,
                 contentDescription = "记一笔",
                 tint = Fen.colors.onInk,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(28.dp),
             )
         }
     }

@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +51,7 @@ import app.fen.update.UpdateUiState
 import app.fen.update.UpdateVersion
 import app.fen.update.aboutUpdateSubtitle
 import app.fen.update.hasAvailableUpdate
+import app.fen.ui.icons.FenIcons
 
 private const val GITHUB_URL = "https://github.com/Aj002Th/fen"
 internal const val DEV_UNLOCK_TAPS = 10
@@ -147,7 +145,7 @@ fun AboutScreen(
                         onClick = onCheckUpdate,
                         leading = {
                             IconBadge(
-                                icon = Icons.Outlined.SystemUpdate,
+                                icon = FenIcons.SystemUpdate,
                                 color = FenAccent.blue,
                                 size = 36.dp,
                                 iconSize = 18.dp,
@@ -167,7 +165,7 @@ fun AboutScreen(
                         onClick = { showPrivacy = true },
                         leading = {
                             IconBadge(
-                                icon = Icons.Outlined.Lock,
+                                icon = FenIcons.Lock,
                                 color = FenAccent.gray,
                                 size = 36.dp,
                                 iconSize = 18.dp,
@@ -216,7 +214,7 @@ fun AboutScreen(
 
     if (showPrivacy) {
         FenInfoDialog(
-            icon = Icons.Outlined.Lock,
+            icon = FenIcons.Lock,
             iconTint = FenAccent.blue,
             title = "隐私说明",
             message = "数据默认只保存在本机，没有账号。\n" +

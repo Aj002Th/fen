@@ -22,13 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -81,6 +74,7 @@ import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.label
 import app.fen.util.timeLabel
+import app.fen.ui.icons.FenIcons
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -208,7 +202,7 @@ fun SearchScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CircleAction(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                icon = FenIcons.ArrowBack,
                 contentDescription = "返回",
                 onClick = onBack,
                 tint = Fen.colors.ink,
@@ -254,7 +248,7 @@ fun SearchScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(
-                icon = Icons.Outlined.CalendarToday,
+                icon = FenIcons.CalendarToday,
                 label = "时间",
                 value = timeFilter.label,
                 active = timeFilter != TimeFilter.ALL,
@@ -266,7 +260,7 @@ fun SearchScreen(
                 },
             )
             FilterChip(
-                icon = Icons.Outlined.Payments,
+                icon = FenIcons.Payments,
                 label = "金额",
                 value = amountFilter.label,
                 active = amountFilter != AmountFilter.ANY,
@@ -278,7 +272,7 @@ fun SearchScreen(
                 },
             )
             FilterChip(
-                icon = Icons.Outlined.Sort,
+                icon = FenIcons.Sort,
                 label = "排序",
                 value = sortFilter.label,
                 active = sortFilter != SortFilter.TIME,
@@ -464,7 +458,7 @@ fun SearchScreen(
 
     pendingDelete?.let { tx ->
         FenConfirmDialog(
-            icon = Icons.Outlined.Delete,
+            icon = FenIcons.Delete,
             iconTint = Fen.colors.expense,
             title = "删除这笔记录？",
             message = "删除后无法恢复。",
@@ -613,7 +607,7 @@ private fun FilterChip(
                 )
                 Spacer(Modifier.width(2.dp))
                 Icon(
-                    Icons.Outlined.KeyboardArrowDown,
+                    FenIcons.KeyboardArrowDown,
                     contentDescription = null,
                     tint = Fen.colors.inkFaint,
                     modifier = Modifier.size(16.dp),

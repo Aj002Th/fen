@@ -18,10 +18,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +57,7 @@ import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.label
 import app.fen.util.timeLabel
+import app.fen.ui.icons.FenIcons
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -90,13 +87,13 @@ fun BillsScreen(
             modifier = Modifier.padding(horizontal = FenSpacing.screenH),
             actions = {
                 CircleAction(
-                    icon = Icons.Outlined.Search,
+                    icon = FenIcons.Search,
                     contentDescription = "搜索",
                     onClick = onOpenSearch,
                     tint = Fen.colors.ink,
                 )
                 CircleAction(
-                    icon = Icons.Outlined.Settings,
+                    icon = FenIcons.Settings,
                     contentDescription = "设置",
                     onClick = onOpenSettings,
                     tint = Fen.colors.ink,
@@ -199,7 +196,7 @@ fun BillsScreen(
 
     pendingDelete?.let { tx ->
         FenConfirmDialog(
-            icon = Icons.Outlined.Delete,
+            icon = FenIcons.Delete,
             iconTint = Fen.colors.expense,
             title = "删除这笔记录？",
             message = "删除后无法恢复。",

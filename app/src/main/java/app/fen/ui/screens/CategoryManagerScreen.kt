@@ -26,12 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,6 +80,7 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.readableOn
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSpacing
+import app.fen.ui.icons.FenIcons
 
 @Composable
 fun CategoryManagerScreen(
@@ -223,7 +218,7 @@ fun CategoryManagerScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.Outlined.Add,
+                                    FenIcons.Add,
                                     contentDescription = null,
                                     tint = Fen.colors.inkSoft,
                                     modifier = Modifier.size(18.dp),
@@ -291,7 +286,7 @@ fun CategoryManagerScreen(
                     }
                 }
             },
-            icon = Icons.Outlined.Delete,
+            icon = FenIcons.Delete,
             iconTint = Fen.colors.expense,
             title = when {
                 mergeConfirm -> "把 $used 条记录转移到「${mergeTarget?.name}」？"
@@ -476,7 +471,7 @@ private fun DraggableCategoryRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.DragIndicator,
+                    imageVector = FenIcons.DragIndicator,
                     contentDescription = "拖动排序${category.name}",
                     tint = if (dragging) Fen.colors.ink else Fen.colors.inkFaint,
                     modifier = Modifier.size(20.dp),
@@ -502,7 +497,7 @@ private fun DraggableCategoryRow(
             )
             Spacer(Modifier.size(6.dp))
             Icon(
-                Icons.Rounded.ChevronRight,
+                FenIcons.ChevronRight,
                 contentDescription = null,
                 tint = Fen.colors.inkFaint,
                 modifier = Modifier.size(18.dp),

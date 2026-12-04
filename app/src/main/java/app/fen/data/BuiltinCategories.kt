@@ -49,21 +49,21 @@ object BuiltinCategories {
         BuiltinCategory("builtin:EXPENSE:housing", "居住", TxType.EXPENSE, "housing", 0xFF8B6CF2),
         BuiltinCategory("builtin:EXPENSE:medical", "医疗", TxType.EXPENSE, "medical", 0xFFE05C9A),
         BuiltinCategory("builtin:EXPENSE:study", "学习", TxType.EXPENSE, "study", 0xFF21B8C7),
-        BuiltinCategory("builtin:EXPENSE:transfer", "转账", TxType.EXPENSE, "saving", 0xFF5C6B8A),
+        BuiltinCategory("builtin:EXPENSE:transfer", "转账", TxType.EXPENSE, "transfer", 0xFF5C6B8A),
     )
 
     val income: List<BuiltinCategory> = listOf(
         BuiltinCategory("builtin:INCOME:salary", "工资", TxType.INCOME, "salary", 0xFF17A467),
         BuiltinCategory("builtin:INCOME:bonus", "奖金", TxType.INCOME, "bonus", 0xFF3E8BF2),
         BuiltinCategory("builtin:INCOME:invest", "理财", TxType.INCOME, "invest", 0xFF8B6CF2),
-        BuiltinCategory("builtin:INCOME:transfer", "转账", TxType.INCOME, "saving", 0xFF5C6B8A),
-        BuiltinCategory("builtin:INCOME:refund", "退款", TxType.INCOME, "other_income", 0xFFE07A3E),
+        BuiltinCategory("builtin:INCOME:transfer", "转账", TxType.INCOME, "transfer", 0xFF5C6B8A),
+        BuiltinCategory("builtin:INCOME:refund", "退款", TxType.INCOME, "refund", 0xFFE07A3E),
     )
 
     /** 「未分类」也是真实分类，有固定 id，手工记账时能直接选。 */
     val uncategorized: List<BuiltinCategory> = listOf(
-        BuiltinCategory("builtin:EXPENSE:uncategorized", UNCATEGORIZED_NAME, TxType.EXPENSE, "other", 0xFF7C8794),
-        BuiltinCategory("builtin:INCOME:uncategorized", UNCATEGORIZED_NAME, TxType.INCOME, "other_income", 0xFF7C8794),
+        BuiltinCategory("builtin:EXPENSE:uncategorized", UNCATEGORIZED_NAME, TxType.EXPENSE, "uncategorized", 0xFF7C8794),
+        BuiltinCategory("builtin:INCOME:uncategorized", UNCATEGORIZED_NAME, TxType.INCOME, "uncategorized", 0xFF7C8794),
     )
 
     /** v9 才补上的三个。前面的七个支出、三个收入老库里已经有。 */

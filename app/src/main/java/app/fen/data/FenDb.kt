@@ -211,6 +211,9 @@ class FenDb(
         if (oldVersion < 12) {
             migrateBuiltinCategoryIds(db)
         }
+        if (oldVersion < 13) {
+            migrateCategoryIcons(db)
+        }
     }
 
     private fun createMcpTables(db: SQLiteDatabase) {
@@ -1003,12 +1006,33 @@ class FenDb(
                 id = id,
                 name = UNCATEGORIZED_NAME,
                 type = type,
-                icon = if (type == TxType.INCOME) "other_income" else "other",
+                icon = "uncategorized",
                 color = 0xFF7C8794,
                 sortOrder = order,
             ).toValues(at),
         )
         return id
+    }
+
+    /**
+     * 旧版预置分类的图标语义不准：转账用钱包、退款用金额、未分类用通用分类。
+     * 只在用户没有改过图标时替换，并 bump updated_at，让云端同步能收到这次修正。
+     */
+    private fun migrateCategoryIcons(db: SQLiteDatabase) {
+        val at = stamp()
+        val changes = listOf(
+            Triple("builtin:EXPENSE:transfer", "saving", "transfer"),
+            Triple("builtin:INCOME:transfer", "saving", "transfer"),
+            Triple("builtin:INCOME:refund", "other_income", "refund"),
+            Triple("builtin:EXPENSE:uncategorized", "other", "uncategorized"),
+            Triple("builtin:INCOME:uncategorized", "other_income", "uncategorized"),
+        )
+        changes.forEach { (id, oldIcon, newIcon) ->
+            db.execSQL(
+                "UPDATE category SET icon = ?, updated_at = ?, updated_by = ? WHERE id = ? AND icon = ?",
+                arrayOf<Any?>(newIcon, at.updatedAt, at.updatedBy, id, oldIcon),
+            )
+        }
     }
 
     /**
@@ -1248,7 +1272,7 @@ class FenDb(
     }
 
     private companion object {
-        const val DB_VERSION = 12
+        const val DB_VERSION = 13
     }
 }
 

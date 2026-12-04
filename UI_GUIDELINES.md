@@ -181,6 +181,22 @@ FenState(
 
 错误/完成用 `tone = FenStateTone.Error / Success`；需要额外按钮时用 `content` 槽。
 
+### 图标
+
+- 统一使用 **Material Symbols Rounded**，通过 `FenIcons` 语义层取用；页面不直接依赖 `MaterialSymbols` / `Icons`。
+- 尺寸按场景收敛：微型 chip 12–14，行内/行首 16–20，功能/空态 24–28，圆形按钮 40；同一场景只选一个值，不要随手写 17/21/26。
+- 同一动作只用一个图标：导入/导出、备份/恢复、上传/下载、删除/清空不要混用。
+- 语义配对：
+  - 导入 = `Download`（进入本机）
+  - 导出 = `Upload`（离开本机）
+  - 备份 = `Cloud` / 备份入口
+  - 恢复 = `Restore`（归档还原）
+  - 同步 = `Sync`
+  - 上传/下载只用于网络传输，不用来表示导入/导出
+  - 删除 = `Delete`，清空 = `DeleteSweep`
+- 分类 key 在 `CategoryIcons` 里映射到 `FenIcons`；不要把 Material 图标名散落到页面。
+- 分类语义：`transfer = SwapHoriz`、`refund = Replay`、`uncategorized = Label`、`saving = Savings`。
+
 ### 其它
 
 - `AmountText`：大金额 + ¥ 前缀
