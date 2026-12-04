@@ -102,7 +102,6 @@ class BookkeepingOverlayService : Service() {
             isFocusableInTouchMode = true
             setOnKeyListener { _, keyCode, event ->
                 if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-                    AutoPopupState.markDismissed(pageKey)
                     dismissOverlay()
                     true
                 } else {
@@ -116,7 +115,6 @@ class BookkeepingOverlayService : Service() {
                         snapshot = snapshot,
                         sourceLabel = sourceLabel,
                         onDismiss = {
-                            AutoPopupState.markDismissed(pageKey)
                             if (BuildConfig.DEBUG) {
                                 Log.i(
                                     "FenAutoPopup",
@@ -132,11 +130,6 @@ class BookkeepingOverlayService : Service() {
                                 categoryId = categoryId,
                                 note = note,
                                 occurredAt = occurredAt,
-                            )
-                            AutoPopupState.markRecorded(
-                                packageName = pagePackage,
-                                windowId = pageWindowId,
-                                pageKey = pageKey,
                             )
                             if (BuildConfig.DEBUG) {
                                 Log.i(
@@ -186,6 +179,11 @@ class BookkeepingOverlayService : Service() {
         overlayView = view
         lifecycleOwner = lifecycle
         isVisible = true
+        AutoPopupState.markShown(
+            packageName = pagePackage,
+            windowId = pageWindowId,
+            pageKey = pageKey,
+        )
         view.requestFocus()
     }
 

@@ -1,56 +1,40 @@
 package app.fen.autobook.trigger
 
 /**
- * 浮层保存/关闭后的页面抑制。
+ * 对齐 iCost 的页面状态抑制（f10715n1 + g4/u3）：
  *
- * 微信账单页在浮层关闭后会继续发 window 事件；只靠 2 秒去重会在 3~4 秒后
- * 再次触发，形成“保存完又弹”的死循环。这里记录刚处理过的页面：
- * - 同一页面 2 分钟内不再弹（重新打开同一账单也不会重复打扰）
- * - 同一窗口 10 秒内不再弹（防止页面文字轻微变化绕过页面 key）
- * - 用户手动关闭做 5 秒短抑制，允许稍后重试
+ * 浮层出现时记住当前页面；之后同一页面的事件直接跳过，直到页面真的切换。
+ * 不靠短冷却来防“保存后又弹”。同一窗口 10 秒内的兜底只用于页面文字轻微变化，
+ * 避免页面 key 抖动导致同一页被当成新页。
  */
 object AutoPopupState {
 
-    private const val SAME_PAGE_MS = 2 * 60_000L
-    private const val SAME_WINDOW_MS = 10_000L
-    private const val DISMISS_GRACE_MS = 5_000L
+    private const val SAME_WINDOW_GRACE_MS = 10_000L
+    private const val MAX_AGE_MS = 10 * 60_000L
 
     @Volatile
-    private var recordedPackage: String? = null
+    private var shownPackage: String? = null
 
     @Volatile
-    private var recordedWindowId: Int = -1
+    private var shownWindowId: Int = -1
 
     @Volatile
-    private var recordedPageKey: String? = null
+    private var shownPageKey: String? = null
 
     @Volatile
-    private var recordedAt: Long = 0L
+    private var shownAt: Long = 0L
 
-    @Volatile
-    private var dismissedPageKey: String? = null
-
-    @Volatile
-    private var dismissedAt: Long = 0L
-
-    fun markRecorded(
+    fun markShown(
         packageName: String,
         windowId: Int,
         pageKey: String,
         now: Long = System.currentTimeMillis(),
     ) {
         if (pageKey.isBlank()) return
-        recordedPackage = packageName
-        recordedWindowId = windowId
-        recordedPageKey = pageKey
-        recordedAt = now
-        dismissedPageKey = null
-    }
-
-    fun markDismissed(pageKey: String, now: Long = System.currentTimeMillis()) {
-        if (pageKey.isBlank()) return
-        dismissedPageKey = pageKey
-        dismissedAt = now
+        shownPackage = packageName
+        shownWindowId = windowId
+        shownPageKey = pageKey
+        shownAt = now
     }
 
     fun isSuppressed(
@@ -60,15 +44,13 @@ object AutoPopupState {
         now: Long = System.currentTimeMillis(),
     ): Boolean {
         if (pageKey.isBlank()) return false
-        if (pageKey == recordedPageKey && now - recordedAt < SAME_PAGE_MS) return true
-        if (packageName == recordedPackage &&
-            windowId == recordedWindowId &&
-            now - recordedAt < SAME_WINDOW_MS
-        ) {
+        if (packageName != shownPackage) return false
+        val age = now - shownAt
+        if (age > MAX_AGE_MS) return false
+        if (windowId >= 0 && windowId == shownWindowId && age < SAME_WINDOW_GRACE_MS) {
             return true
         }
-        if (pageKey == dismissedPageKey && now - dismissedAt < DISMISS_GRACE_MS) return true
-        return false
+        return pageKey == shownPageKey
     }
 
     fun suppressionReason(
@@ -76,21 +58,21 @@ object AutoPopupState {
         windowId: Int,
         pageKey: String,
         now: Long = System.currentTimeMillis(),
-    ): String? = when {
-        pageKey == recordedPageKey && now - recordedAt < SAME_PAGE_MS -> "same-page"
-        packageName == recordedPackage && windowId == recordedWindowId &&
-            now - recordedAt < SAME_WINDOW_MS -> "same-window"
-        pageKey == dismissedPageKey && now - dismissedAt < DISMISS_GRACE_MS -> "just-dismissed"
-        else -> null
+    ): String? {
+        if (!isSuppressed(packageName, windowId, pageKey, now)) return null
+        val age = now - shownAt
+        return if (windowId >= 0 && windowId == shownWindowId && age < SAME_WINDOW_GRACE_MS) {
+            "same-window"
+        } else {
+            "same-page"
+        }
     }
 
     /** 测试和调试用。 */
     fun reset() {
-        recordedPackage = null
-        recordedWindowId = -1
-        recordedPageKey = null
-        recordedAt = 0L
-        dismissedPageKey = null
-        dismissedAt = 0L
+        shownPackage = null
+        shownWindowId = -1
+        shownPageKey = null
+        shownAt = 0L
     }
 }
