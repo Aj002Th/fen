@@ -67,11 +67,21 @@ object AutoPopupSettings {
      * 由无障碍服务调用：开关和悬浮窗权限都满足时才启动浮层。
      * 开发预览可以传 force = true 跳过开关，但仍要求悬浮窗权限。
      */
-    fun startOverlay(context: Context, sourceLabel: String, force: Boolean = false): Boolean {
+    fun startOverlay(
+        context: Context,
+        sourceLabel: String,
+        pagePackage: String = "",
+        pageKey: String = "",
+        windowId: Int = -1,
+        force: Boolean = false,
+    ): Boolean {
         if (!canDrawOverlays(context)) return false
         if (!force && !isEnabled(context)) return false
         val intent = Intent(context, BookkeepingOverlayService::class.java)
             .putExtra(BookkeepingOverlayService.EXTRA_SOURCE_LABEL, sourceLabel)
+            .putExtra(BookkeepingOverlayService.EXTRA_PAGE_PACKAGE, pagePackage)
+            .putExtra(BookkeepingOverlayService.EXTRA_PAGE_KEY, pageKey)
+            .putExtra(BookkeepingOverlayService.EXTRA_WINDOW_ID, windowId)
         return runCatching {
             ContextCompat.startForegroundService(context, intent)
         }.onFailure {

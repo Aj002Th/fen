@@ -146,14 +146,28 @@ class PaymentAccessibilityService : AccessibilityService() {
 
         val excluded = PaymentPageRules.isListOrEntryPage(page)
         val matchedRule = PaymentPageRules.match(page)
-        val decision = detector.evaluate(page, eventType, System.currentTimeMillis())
+        val pageKey = PaymentTriggerDetector.pageKey(page)
+        val now = System.currentTimeMillis()
+        val suppression = AutoPopupState.suppressionReason(packageName, windowId, pageKey, now)
 
         if (BuildConfig.DEBUG) {
-            logPage(page, windowId, eventType, excluded, matchedRule, decision)
+            logPage(page, windowId, eventType, excluded, matchedRule, suppression)
         }
+        if (suppression != null) {
+            Log.i(TAG, "suppressed pkg=$packageName win=$windowId reason=$suppression")
+            return
+        }
+
+        val decision = detector.evaluate(page, eventType, now)
         if (decision == null) return
 
-        val started = AutoPopupSettings.startOverlay(this, decision.sourceLabel)
+        val started = AutoPopupSettings.startOverlay(
+            context = this,
+            sourceLabel = decision.sourceLabel,
+            pagePackage = packageName,
+            pageKey = pageKey,
+            windowId = windowId,
+        )
         Log.i(
             TAG,
             "trigger ${decision.sourceLabel} rule=${decision.ruleId} " +
@@ -167,7 +181,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         eventType: Int,
         excluded: Boolean,
         matchedRule: PageRule?,
-        decision: PaymentTriggerDecision?,
+        suppression: String?,
     ) {
         val interesting = page.lines.asSequence()
             .map { it.replace('\n', ' ').trim() }
@@ -187,8 +201,8 @@ class PaymentAccessibilityService : AccessibilityService() {
             TAG,
             "page pkg=${page.packageName} win=$windowId type=$eventType " +
                 "class=${page.windowClass} excluded=$excluded " +
-                "rule=${matchedRule?.id ?: "-"} " +
-                "decision=${decision?.sourceLabel ?: "-"} texts=$interesting",
+                "rule=${matchedRule?.id ?: "-"} suppression=${suppression ?: "-"} " +
+                "texts=$interesting",
         )
     }
 

@@ -12,6 +12,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -24,8 +25,10 @@ import androidx.core.app.ServiceCompat
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.fen.BuildConfig
 import app.fen.FenApp
 import app.fen.MainActivity
+import app.fen.autobook.trigger.AutoPopupState
 import app.fen.data.AppPrefs
 import app.fen.ui.overlay.QuickBookkeepingOverlay
 import app.fen.ui.theme.FenTheme
@@ -38,6 +41,10 @@ class BookkeepingOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlayView: ComposeView? = null
     private var lifecycleOwner: OverlayLifecycleOwner? = null
+
+    private var pagePackage: String = ""
+    private var pageKey: String = ""
+    private var pageWindowId: Int = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -62,6 +69,9 @@ class BookkeepingOverlayService : Service() {
             return START_NOT_STICKY
         }
         if (overlayView == null) {
+            pagePackage = intent?.getStringExtra(EXTRA_PAGE_PACKAGE).orEmpty()
+            pageKey = intent?.getStringExtra(EXTRA_PAGE_KEY).orEmpty()
+            pageWindowId = intent?.getIntExtra(EXTRA_WINDOW_ID, -1) ?: -1
             showOverlay(intent?.getStringExtra(EXTRA_SOURCE_LABEL).orEmpty())
         }
         return START_NOT_STICKY
@@ -92,6 +102,7 @@ class BookkeepingOverlayService : Service() {
             isFocusableInTouchMode = true
             setOnKeyListener { _, keyCode, event ->
                 if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                    AutoPopupState.markDismissed(pageKey)
                     dismissOverlay()
                     true
                 } else {
@@ -104,7 +115,16 @@ class BookkeepingOverlayService : Service() {
                     QuickBookkeepingOverlay(
                         snapshot = snapshot,
                         sourceLabel = sourceLabel,
-                        onDismiss = { dismissOverlay() },
+                        onDismiss = {
+                            AutoPopupState.markDismissed(pageKey)
+                            if (BuildConfig.DEBUG) {
+                                Log.i(
+                                    "FenAutoPopup",
+                                    "overlay dismissed pkg=$pagePackage win=$pageWindowId",
+                                )
+                            }
+                            dismissOverlay()
+                        },
                         onSave = { type, amountMinor, categoryId, note, occurredAt ->
                             repository.addTransaction(
                                 type = type,
@@ -113,6 +133,17 @@ class BookkeepingOverlayService : Service() {
                                 note = note,
                                 occurredAt = occurredAt,
                             )
+                            AutoPopupState.markRecorded(
+                                packageName = pagePackage,
+                                windowId = pageWindowId,
+                                pageKey = pageKey,
+                            )
+                            if (BuildConfig.DEBUG) {
+                                Log.i(
+                                    "FenAutoPopup",
+                                    "overlay saved pkg=$pagePackage win=$pageWindowId",
+                                )
+                            }
                             Toast.makeText(this@BookkeepingOverlayService, "已记一笔", Toast.LENGTH_SHORT).show()
                             dismissOverlay()
                         },
@@ -224,6 +255,9 @@ class BookkeepingOverlayService : Service() {
 
     companion object {
         const val EXTRA_SOURCE_LABEL = "source_label"
+        const val EXTRA_PAGE_PACKAGE = "page_package"
+        const val EXTRA_PAGE_KEY = "page_key"
+        const val EXTRA_WINDOW_ID = "window_id"
         const val ACTION_DISMISS = "app.fen.action.DISMISS_OVERLAY"
         private const val CHANNEL_ID = "bookkeeping_overlay"
         private const val NOTIFICATION_ID = 4202
