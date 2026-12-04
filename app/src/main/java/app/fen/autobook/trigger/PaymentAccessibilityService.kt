@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import app.fen.BuildConfig
 import app.fen.autobook.overlay.BookkeepingOverlayService
 
 /**
@@ -19,6 +20,9 @@ class PaymentAccessibilityService : AccessibilityService() {
         const val TAG = "FenAutoPopup"
         const val CONFIRM_DELAY_MS = 450L
         const val MAX_NODES = 1_500
+        val PAGE_KEYWORDS = Regex(
+            "支付|付款|交易|账单|金额|成功|完成|已付|退款|转账|收款|商户|订单|[¥￥]|元",
+        )
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -28,6 +32,7 @@ class PaymentAccessibilityService : AccessibilityService() {
 
     private var activePackage: String? = null
     private var lastTextPackage: String? = null
+    private var pendingWindowId: Int = -1
     private var pendingConfirm: Runnable? = null
 
     override fun onServiceConnected() {
@@ -46,6 +51,12 @@ class PaymentAccessibilityService : AccessibilityService() {
                 pendingTexts.clear()
                 if (PaymentSources.forPackage(packageName) != null) {
                     event.className?.toString()?.let { windowClassByPackage[packageName] = it }
+                    if (BuildConfig.DEBUG) {
+                        Log.d(
+                            TAG,
+                            "window $packageName class=${event.className} id=${event.windowId}",
+                        )
+                    }
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> Unit
@@ -80,20 +91,21 @@ class PaymentAccessibilityService : AccessibilityService() {
             if (PaymentSources.successSignals.none { quickText.contains(it) }) return
         }
 
-        scheduleConfirm(packageName)
+        scheduleConfirm(packageName, event.windowId)
     }
 
-    private fun scheduleConfirm(packageName: String) {
+    private fun scheduleConfirm(packageName: String, windowId: Int) {
         pendingConfirm?.let { handler.removeCallbacks(it) }
+        pendingWindowId = windowId
         val task = Runnable {
             pendingConfirm = null
-            confirm(packageName)
+            confirm(packageName, pendingWindowId)
         }
         pendingConfirm = task
         handler.postDelayed(task, CONFIRM_DELAY_MS)
     }
 
-    private fun confirm(packageName: String) {
+    private fun confirm(packageName: String, windowId: Int) {
         if (!AutoPopupSettings.isEnabled(this)) return
         if (BookkeepingOverlayService.isVisible) return
         val rootTexts = collectTexts(packageName)
@@ -105,20 +117,58 @@ class PaymentAccessibilityService : AccessibilityService() {
         val texts = (rootTexts + fallbackTexts).distinct()
         pendingTexts.clear()
         if (texts.isEmpty()) {
-            Log.d(TAG, "$packageName: no text nodes")
+            Log.d(TAG, "$packageName win=$windowId: no text nodes")
             return
         }
+        val windowClass = windowClassByPackage[packageName]
+        val joined = texts.joinToString("\n")
+        val signals = PaymentSources.forPackage(packageName)?.signals
+            ?: PaymentSources.successSignals
+        val matchedSignal = signals.firstOrNull { joined.contains(it) }
         val decision = detector.evaluate(
             packageName = packageName,
-            windowClass = windowClassByPackage[packageName],
+            windowClass = windowClass,
+            windowId = windowId,
             texts = texts,
             now = System.currentTimeMillis(),
-        ) ?: return
+        )
+
+        if (BuildConfig.DEBUG) {
+            logPage(packageName, windowClass, windowId, texts, matchedSignal, decision)
+        }
+        if (decision == null) return
 
         val started = AutoPopupSettings.startOverlay(this, decision.sourceLabel)
         Log.i(
             TAG,
-            "trigger ${decision.sourceLabel} from $packageName, overlay started=$started",
+            "trigger ${decision.sourceLabel} from $packageName win=$windowId " +
+                "page=${decision.pageKey}, overlay started=$started",
+        )
+    }
+
+    private fun logPage(
+        packageName: String,
+        windowClass: String?,
+        windowId: Int,
+        texts: List<String>,
+        matchedSignal: String?,
+        decision: PaymentTriggerDecision?,
+    ) {
+        val interesting = texts.asSequence()
+            .map { it.replace('\n', ' ').trim() }
+            .filter { it.isNotEmpty() && it.length <= 120 && PAGE_KEYWORDS.containsMatchIn(it) }
+            .distinct()
+            .take(24)
+            .toList()
+        if (matchedSignal == null && interesting.isEmpty()) {
+            Log.d(TAG, "page $packageName win=$windowId class=$windowClass no-signal")
+            return
+        }
+        Log.i(
+            TAG,
+            "page $packageName win=$windowId class=$windowClass " +
+                "signal=${matchedSignal ?: "-"} decision=${decision?.sourceLabel ?: "-"} " +
+                "texts=$interesting",
         )
     }
 

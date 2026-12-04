@@ -31,6 +31,10 @@ object PaymentSources {
         "充值成功",
         "扣款成功",
         "消费成功",
+        // 账单/订单详情里常见的状态文案。
+        "已支付",
+        "已付款",
+        "交易完成",
     )
 
     /** 非白名单 App 需要更强的结果页特征，避免普通页面提到「支付成功」就弹。 */
@@ -52,6 +56,7 @@ object PaymentSources {
         id = "wechat",
         label = "微信支付",
         packages = setOf("com.tencent.mm"),
+        signals = successSignals + setOf("转账成功"),
         blockedWindowClasses = setOf(
             "com.tencent.mm.ui.chatting.ChattingUI",
             "com.tencent.mm.ui.LauncherUI",
@@ -62,7 +67,7 @@ object PaymentSources {
         id = "alipay",
         label = "支付宝",
         packages = setOf("com.eg.android.AlipayGphone"),
-        signals = successSignals + setOf("支付成功", "交易成功"),
+        signals = successSignals + setOf("支付成功", "交易成功", "转账成功"),
     )
 
     private val unionpay = PaymentSource(
