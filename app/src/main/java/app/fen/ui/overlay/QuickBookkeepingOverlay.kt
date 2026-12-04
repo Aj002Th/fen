@@ -1,5 +1,14 @@
 package app.fen.ui.overlay
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -32,9 +41,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +57,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.fen.data.Snapshot
 import app.fen.data.TxType
@@ -59,11 +69,14 @@ import app.fen.ui.components.Segmented
 import app.fen.ui.icons.FenIcons
 import app.fen.ui.icons.categoryIcon
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenMotion
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSpacing
 import app.fen.ui.theme.money
 import app.fen.ui.theme.readableOn
 import app.fen.util.parseAmountToMinor
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -78,6 +91,7 @@ import java.util.Locale
 fun QuickBookkeepingOverlay(
     snapshot: Snapshot,
     sourceLabel: String,
+    closeRequest: Int = 0,
     onDismiss: () -> Unit,
     onSave: (TxType, Long, String, String, Long) -> Unit,
 ) {
@@ -90,6 +104,13 @@ fun QuickBookkeepingOverlay(
     var editingTime by remember { mutableStateOf(false) }
     var noteFocused by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var appeared by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        appeared = true
+    }
 
     val categories = remember(snapshot.categories, type) {
         snapshot.categories.filter { it.type == type }.sortedBy { it.sortOrder }
@@ -135,34 +156,80 @@ fun QuickBookkeepingOverlay(
         }
     }
 
-    fun save() {
-        if (amountMinor <= 0 || saving) return
-        val category = selectedCategoryId ?: return
-        saving = true
-        buzz()
-        onSave(
-            type,
-            amountMinor,
-            category,
-            note,
-            dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-        )
+    fun dismissAnimated() {
+        if (closing) return
+        closing = true
+        scope.launch {
+            delay(FenMotion.navSlideMillis.toLong())
+            onDismiss()
+        }
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Fen.colors.scrim)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
-    ) {
+    fun save() {
+        if (amountMinor <= 0 || saving || closing) return
+        val category = selectedCategoryId ?: return
+        saving = true
+        closing = true
+        buzz()
+        val savedType = type
+        val savedAmount = amountMinor
+        val savedNote = note
+        val savedAt = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        scope.launch {
+            delay(FenMotion.navSlideMillis.toLong())
+            onSave(savedType, savedAmount, category, savedNote, savedAt)
+        }
+    }
+
+    LaunchedEffect(closeRequest) {
+        if (closeRequest > 0) {
+            if (editingTime) {
+                editingTime = false
+            } else {
+                dismissAnimated()
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val maxPanelHeight = maxHeight * 0.92f
+        val scrimAlpha by animateFloatAsState(
+            targetValue = if (appeared && !closing) 1f else 0f,
+            animationSpec = tween(
+                durationMillis = if (closing) FenMotion.navSlideMillis else FenMotion.navFadeInMillis,
+                easing = FastOutSlowInEasing,
+            ),
+            label = "overlayScrim",
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Fen.colors.scrim.copy(alpha = Fen.colors.scrim.alpha * scrimAlpha))
+                .clickable(
+                    enabled = !closing,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = ::dismissAnimated,
+                ),
+        )
+        AnimatedVisibility(
+            visible = appeared && !closing,
+            enter = slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = tween(FenMotion.navSlideMillis, easing = FastOutSlowInEasing),
+            ) + fadeIn(
+                animationSpec = tween(FenMotion.navFadeInMillis, easing = FastOutSlowInEasing),
+            ),
+            exit = slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = tween(FenMotion.navSlideMillis, easing = FastOutLinearInEasing),
+            ) + fadeOut(
+                animationSpec = tween(FenMotion.navSlideMillis, easing = FastOutLinearInEasing),
+            ),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
         Surface(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .heightIn(max = maxPanelHeight)
                 .clickable(
@@ -211,7 +278,7 @@ fun QuickBookkeepingOverlay(
                     CircleAction(
                         icon = FenIcons.Close,
                         contentDescription = "关闭",
-                        onClick = onDismiss,
+                        onClick = ::dismissAnimated,
                         container = Fen.colors.surfaceMuted,
                         tint = Fen.colors.ink,
                     )
@@ -384,6 +451,7 @@ fun QuickBookkeepingOverlay(
             }
         }
     }
+}
 }
 
 @Composable

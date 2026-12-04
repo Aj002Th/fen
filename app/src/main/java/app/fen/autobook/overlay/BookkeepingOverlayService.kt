@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.setViewTreeLifecycleOwner
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.fen.BuildConfig
@@ -45,6 +46,7 @@ class BookkeepingOverlayService : Service() {
     private var pagePackage: String = ""
     private var pageKey: String = ""
     private var pageWindowId: Int = -1
+    private val closeRequest = MutableStateFlow(0)
 
     override fun onCreate() {
         super.onCreate()
@@ -80,6 +82,7 @@ class BookkeepingOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun showOverlay(sourceLabel: String) {
+        closeRequest.value = 0
         val lifecycle = OverlayLifecycleOwner().also {
             it.onCreate()
             it.onResume()
@@ -102,7 +105,7 @@ class BookkeepingOverlayService : Service() {
             isFocusableInTouchMode = true
             setOnKeyListener { _, keyCode, event ->
                 if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-                    dismissOverlay()
+                    closeRequest.value += 1
                     true
                 } else {
                     false
@@ -111,9 +114,11 @@ class BookkeepingOverlayService : Service() {
             setContent {
                 FenTheme(darkTheme = darkTheme) {
                     val snapshot by repository.snapshot.collectAsState()
+                    val close by closeRequest.collectAsState()
                     QuickBookkeepingOverlay(
                         snapshot = snapshot,
                         sourceLabel = sourceLabel,
+                        closeRequest = close,
                         onDismiss = {
                             if (BuildConfig.DEBUG) {
                                 Log.i(
