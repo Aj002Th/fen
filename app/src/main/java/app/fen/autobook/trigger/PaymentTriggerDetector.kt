@@ -1,96 +1,48 @@
 package app.fen.autobook.trigger
 
 data class PaymentTriggerDecision(
-    val sourceId: String,
+    val ruleId: String,
     val sourceLabel: String,
     val pageKey: String,
 )
 
 /**
- * 纯逻辑：根据前台包名、窗口、页面文本决定是否触发一次记账浮层。
- *
- * 去重以「页面」为单位：同一个窗口的同一个页面只弹一次；换一笔账单/换一个窗口
- * 仍然可以弹。这样既不会对同一页的事件风暴重复弹窗，也不会因为金额相同而吞掉
- * 下一笔。
+ * 页面命中后的去重。iCost 只防 2 秒内的同事件/同页面重复，不做分钟级冷却；
+ * 这样重新打开同一张账单仍然会再次弹。
  */
 class PaymentTriggerDetector(
-    private val packageCooldownMs: Long = 1_500L,
-    private val pageCooldownMs: Long = 10 * 60_000L,
+    private val eventCooldownMs: Long = 2_000L,
+    private val pageCooldownMs: Long = 2_000L,
 ) {
 
-    private data class PageHit(val signature: String, val at: Long)
-
-    private val pages = HashMap<String, PageHit>()
-    private val lastByPackage = HashMap<String, Long>()
-    private val lastBySignature = HashMap<String, Long>()
+    private var lastEventKey: String? = null
+    private var lastEventAt = 0L
+    private var lastPageKey: String? = null
+    private var lastPageAt = 0L
 
     fun evaluate(
-        packageName: String?,
-        windowClass: String?,
-        windowId: Int,
-        texts: List<String>,
+        page: PageContext,
+        eventType: Int,
         now: Long,
     ): PaymentTriggerDecision? {
-        if (packageName.isNullOrBlank()) return null
-        val joined = texts
-            .asSequence()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .take(400)
-            .joinToString("\n")
-        if (joined.isEmpty()) return null
+        val rule = PaymentPageRules.match(page) ?: return null
+        val pageKey = pageKey(page)
+        val eventKey = "$eventType|$pageKey"
 
-        val source = PaymentSources.forPackage(packageName)
-        if (source != null && windowClass != null && source.blockedWindowClasses.any {
-                windowClass.endsWith(it) || windowClass.contains(it)
-            }
-        ) {
-            return null
-        }
+        if (eventKey == lastEventKey && now - lastEventAt < eventCooldownMs) return null
+        if (pageKey == lastPageKey && now - lastPageAt < pageCooldownMs) return null
 
-        val signal = if (source != null) {
-            source.signals.firstOrNull { joined.contains(it) } ?: return null
-        } else {
-            val generic = PaymentSources.successSignals.firstOrNull { joined.contains(it) }
-                ?: return null
-            if (!PaymentSources.hasAmount(joined)) return null
-            if (PaymentSources.genericContext.none { joined.contains(it) }) return null
-            generic
-        }
-
-        val signature = PaymentSources.signature(packageName, signal, joined)
-        // WeChat 等 App 每次打开账单都是新的 WebView 窗口；同一个窗口里换了内容也算新页面。
-        val pageKey = if (windowId > 0) "$packageName:$windowId" else signature
-        val previous = pages[pageKey]
-        if (previous != null && previous.signature == signature &&
-            now - previous.at < pageCooldownMs
-        ) {
-            return null
-        }
-        if (windowId <= 0) {
-            val lastSignature = lastBySignature[signature]
-            if (lastSignature != null && now - lastSignature < pageCooldownMs) return null
-        }
-        val lastPackage = lastByPackage[packageName]
-        if (lastPackage != null && now - lastPackage < packageCooldownMs) return null
-
-        pages[pageKey] = PageHit(signature, now)
-        lastBySignature[signature] = now
-        lastByPackage[packageName] = now
-        prune(now)
-        return PaymentTriggerDecision(
-            sourceId = source?.id ?: PaymentSources.GENERIC_ID,
-            sourceLabel = source?.label ?: PaymentSources.GENERIC_LABEL,
-            pageKey = pageKey,
-        )
+        lastEventKey = eventKey
+        lastEventAt = now
+        lastPageKey = pageKey
+        lastPageAt = now
+        return PaymentTriggerDecision(ruleId = rule.id, sourceLabel = rule.label, pageKey = pageKey)
     }
 
-    private fun prune(now: Long) {
-        if (pages.size <= 64) return
-        val iterator = pages.entries.iterator()
-        while (iterator.hasNext()) {
-            val hit = iterator.next().value
-            if (now - hit.at > 30 * 60_000L) iterator.remove()
+    companion object {
+        fun pageKey(page: PageContext): String {
+            val fingerprint = page.lines.joinToString("\u0001").hashCode()
+            return "${page.packageName}|${page.windowClass.orEmpty()}|$fingerprint"
         }
     }
 }

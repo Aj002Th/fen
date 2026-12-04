@@ -1,6 +1,7 @@
 package app.fen.autobook.trigger
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -10,18 +11,38 @@ import app.fen.BuildConfig
 import app.fen.autobook.overlay.BookkeepingOverlayService
 
 /**
- * 只做一件事：监听前台支付结果页，延迟 450ms 确认后拉起记账浮层。
+ * iCost 风格的触发层：
+ * - 只处理支持的包和支付结果/账单详情页模板
+ * - 分来源 120ms / 300ms 延迟
+ * - 2 秒同事件/同页面去重
+ * - 列表页/入口页直接跳过
  *
- * 不解析金额/商户，不写库；浮层里的内容全部由用户手填。
+ * 不解析金额/商户，也不自动写库；模板命中后只负责拉起 Fen 的手动记账浮层。
  */
 class PaymentAccessibilityService : AccessibilityService() {
 
     private companion object {
         const val TAG = "FenAutoPopup"
-        const val CONFIRM_DELAY_MS = 450L
-        const val MAX_NODES = 1_500
+        const val MAX_NODES = 2_000
+        const val WECHAT_CONTENT_DELAY_MS = 100L
+
+        val SYSTEM_PACKAGES = setOf(
+            "android",
+            "com.android.systemui",
+            "miui.systemui.plugin",
+            "com.miui.home",
+            "com.android.launcher",
+            "com.android.launcher2",
+            "com.android.launcher3",
+            "com.google.android.apps.nexuslauncher",
+            "com.huawei.android.launcher",
+            "com.oppo.launcher",
+            "com.vivo.launcher",
+            "com.sec.android.app.launcher",
+        )
+
         val PAGE_KEYWORDS = Regex(
-            "支付|付款|交易|账单|金额|成功|完成|已付|退款|转账|收款|商户|订单|[¥￥]|元",
+            "支付|付款|交易|账单|详情|金额|成功|完成|已付|退款|转账|收款|红包|零钱|商户|订单|单号|余额|时间|状态|¥|￥|元",
         )
     }
 
@@ -32,7 +53,6 @@ class PaymentAccessibilityService : AccessibilityService() {
 
     private var activePackage: String? = null
     private var lastTextPackage: String? = null
-    private var pendingWindowId: Int = -1
     private var pendingConfirm: Runnable? = null
 
     override fun onServiceConnected() {
@@ -43,27 +63,26 @@ class PaymentAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val packageName = event?.packageName?.toString() ?: return
         if (packageName == applicationContext.packageName) return
+        if (packageName in SYSTEM_PACKAGES) return
         if (BookkeepingOverlayService.isVisible) return
+        if (!PaymentPageRules.isSupported(packageName)) return
+        if (!AutoPopupSettings.isEnabled(this)) return
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 activePackage = packageName
                 pendingTexts.clear()
-                if (PaymentSources.forPackage(packageName) != null) {
-                    event.className?.toString()?.let { windowClassByPackage[packageName] = it }
-                    if (BuildConfig.DEBUG) {
-                        Log.d(
-                            TAG,
-                            "window $packageName class=${event.className} id=${event.windowId}",
-                        )
-                    }
+                event.className?.toString()?.let { windowClassByPackage[packageName] = it }
+                if (BuildConfig.DEBUG) {
+                    Log.d(
+                        TAG,
+                        "window $packageName class=${event.className} id=${event.windowId}",
+                    )
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> Unit
             else -> return
         }
-
-        if (!AutoPopupSettings.isEnabled(this)) return
 
         if (lastTextPackage != packageName) {
             pendingTexts.clear()
@@ -81,98 +100,99 @@ class PaymentAccessibilityService : AccessibilityService() {
             pendingTexts.addAll(keep)
         }
 
-        val source = PaymentSources.forPackage(packageName)
-        if (source == null) {
-            // 非白名单 App 只在事件本身已经带着成功字样时才延迟确认，避免每个页面都扫节点。
-            val quickText = buildString {
-                event.text.forEach { append(it).append('\n') }
-                event.contentDescription?.let { append(it) }
-            }
-            if (PaymentSources.successSignals.none { quickText.contains(it) }) return
-        }
-
-        scheduleConfirm(packageName, event.windowId)
+        scheduleConfirm(packageName, event.windowId, event.eventType)
     }
 
-    private fun scheduleConfirm(packageName: String, windowId: Int) {
+    private fun scheduleConfirm(packageName: String, windowId: Int, eventType: Int) {
         pendingConfirm?.let { handler.removeCallbacks(it) }
-        pendingWindowId = windowId
+        val delay = if (
+            packageName == PaymentPageRules.WECHAT &&
+            eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        ) {
+            WECHAT_CONTENT_DELAY_MS
+        } else {
+            PaymentPageRules.delayFor(packageName)
+        }
         val task = Runnable {
             pendingConfirm = null
-            confirm(packageName, pendingWindowId)
+            confirm(packageName, windowId, eventType)
         }
         pendingConfirm = task
-        handler.postDelayed(task, CONFIRM_DELAY_MS)
+        handler.postDelayed(task, delay)
     }
 
-    private fun confirm(packageName: String, windowId: Int) {
+    private fun confirm(packageName: String, windowId: Int, eventType: Int) {
         if (!AutoPopupSettings.isEnabled(this)) return
         if (BookkeepingOverlayService.isVisible) return
-        val rootTexts = collectTexts(packageName)
-        val fallbackTexts = if (rootTexts.isEmpty() && activePackage == packageName) {
-            pendingTexts.toList()
+
+        val rootLines = collectLines(packageName)
+        val fallbackLines = if (rootLines.isEmpty() && activePackage == packageName) {
+            pendingTexts.map { PageLine(it) }
         } else {
             emptyList()
         }
-        val texts = (rootTexts + fallbackTexts).distinct()
+        val lines = PageText.fromLines(rootLines + fallbackLines)
         pendingTexts.clear()
-        if (texts.isEmpty()) {
-            Log.d(TAG, "$packageName win=$windowId: no text nodes")
-            return
-        }
-        val windowClass = windowClassByPackage[packageName]
-        val joined = texts.joinToString("\n")
-        val signals = PaymentSources.forPackage(packageName)?.signals
-            ?: PaymentSources.successSignals
-        val matchedSignal = signals.firstOrNull { joined.contains(it) }
-        val decision = detector.evaluate(
+        val page = PageContext(
             packageName = packageName,
-            windowClass = windowClass,
-            windowId = windowId,
-            texts = texts,
-            now = System.currentTimeMillis(),
+            windowClass = windowClassByPackage[packageName],
+            lines = lines,
         )
 
+        if (page.lines.isEmpty()) {
+            Log.d(TAG, "$packageName win=$windowId: no page text")
+            return
+        }
+
+        val excluded = PaymentPageRules.isListOrEntryPage(page)
+        val matchedRule = PaymentPageRules.match(page)
+        val decision = detector.evaluate(page, eventType, System.currentTimeMillis())
+
         if (BuildConfig.DEBUG) {
-            logPage(packageName, windowClass, windowId, texts, matchedSignal, decision)
+            logPage(page, windowId, eventType, excluded, matchedRule, decision)
         }
         if (decision == null) return
 
         val started = AutoPopupSettings.startOverlay(this, decision.sourceLabel)
         Log.i(
             TAG,
-            "trigger ${decision.sourceLabel} from $packageName win=$windowId " +
-                "page=${decision.pageKey}, overlay started=$started",
+            "trigger ${decision.sourceLabel} rule=${decision.ruleId} " +
+                "pkg=$packageName win=$windowId, overlay started=$started",
         )
     }
 
     private fun logPage(
-        packageName: String,
-        windowClass: String?,
+        page: PageContext,
         windowId: Int,
-        texts: List<String>,
-        matchedSignal: String?,
+        eventType: Int,
+        excluded: Boolean,
+        matchedRule: PageRule?,
         decision: PaymentTriggerDecision?,
     ) {
-        val interesting = texts.asSequence()
+        val interesting = page.lines.asSequence()
             .map { it.replace('\n', ' ').trim() }
             .filter { it.isNotEmpty() && it.length <= 120 && PAGE_KEYWORDS.containsMatchIn(it) }
             .distinct()
-            .take(24)
+            .take(28)
             .toList()
-        if (matchedSignal == null && interesting.isEmpty()) {
-            Log.d(TAG, "page $packageName win=$windowId class=$windowClass no-signal")
+        if (matchedRule == null && interesting.isEmpty()) {
+            Log.d(
+                TAG,
+                "no-template pkg=${page.packageName} win=$windowId " +
+                    "class=${page.windowClass} type=$eventType excluded=$excluded",
+            )
             return
         }
         Log.i(
             TAG,
-            "page $packageName win=$windowId class=$windowClass " +
-                "signal=${matchedSignal ?: "-"} decision=${decision?.sourceLabel ?: "-"} " +
-                "texts=$interesting",
+            "page pkg=${page.packageName} win=$windowId type=$eventType " +
+                "class=${page.windowClass} excluded=$excluded " +
+                "rule=${matchedRule?.id ?: "-"} " +
+                "decision=${decision?.sourceLabel ?: "-"} texts=$interesting",
         )
     }
 
-    private fun collectTexts(packageName: String): List<String> {
+    private fun collectLines(packageName: String): List<PageLine> {
         val roots = LinkedHashSet<AccessibilityNodeInfo>()
         rootInActiveWindow?.let { root ->
             if (root.packageName?.toString() == packageName) roots += root
@@ -184,7 +204,9 @@ class PaymentAccessibilityService : AccessibilityService() {
             }
         }
 
-        val texts = LinkedHashSet<String>()
+        val lines = ArrayList<PageLine>()
+        val seen = HashSet<String>()
+        val rect = Rect()
         roots.forEach { root ->
             val queue = ArrayDeque<AccessibilityNodeInfo>()
             queue.add(root)
@@ -192,16 +214,29 @@ class PaymentAccessibilityService : AccessibilityService() {
             while (queue.isNotEmpty() && visited < MAX_NODES) {
                 val node = queue.removeFirst()
                 visited++
-                node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { texts += it }
-                node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                    texts += it
-                }
+                addLine(node.text, node, rect, lines, seen)
+                addLine(node.contentDescription, node, rect, lines, seen)
                 for (index in 0 until node.childCount) {
                     node.getChild(index)?.let { queue.add(it) }
                 }
             }
         }
-        return texts.toList()
+        return lines
+    }
+
+    private fun addLine(
+        value: CharSequence?,
+        node: AccessibilityNodeInfo,
+        rect: Rect,
+        lines: MutableList<PageLine>,
+        seen: MutableSet<String>,
+    ) {
+        val text = value?.toString()?.trim().orEmpty()
+        if (text.isEmpty()) return
+        val key = "$text|${node.hashCode()}"
+        if (!seen.add(key)) return
+        node.getBoundsInScreen(rect)
+        lines += PageLine(text = text, top = rect.top, left = rect.left)
     }
 
     override fun onInterrupt() = Unit

@@ -292,7 +292,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "支持微信、支付宝、云闪付、京东、美团、拼多多、淘宝/天猫、抖音，以及其他带支付成功页面的 App。",
+                    text = "支持微信、支付宝、招商银行、云闪付、京东、美团、拼多多、淘宝/天猫、抖音、数字人民币的支付结果页和账单详情页。",
                     style = MaterialTheme.typography.bodySmall,
                     color = Fen.colors.inkFaint,
                 )
