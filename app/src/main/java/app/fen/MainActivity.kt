@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import app.fen.autobook.capture.ImportIntentGate
 import app.fen.autobook.capture.IntentImageReader
+import app.fen.autobook.trigger.AutoPopupSettings
 import app.fen.ui.FenRoot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +109,13 @@ class MainActivity : ComponentActivity() {
             "/update-source" -> {
                 (application as FenApp).prefs.updateSourceOverride =
                     uri.getQueryParameter("json").orEmpty()
+            }
+            "/overlay" -> {
+                AutoPopupSettings.startOverlay(
+                    context = this,
+                    sourceLabel = uri.getQueryParameter("source") ?: "测试浮窗",
+                    force = true,
+                )
             }
         }
     }

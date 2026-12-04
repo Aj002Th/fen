@@ -188,6 +188,7 @@ private fun FenContent(
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
     val month by viewModel.month.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val autoPopupEnabled by viewModel.autoPopupEnabled.collectAsStateWithLifecycle()
     val hiddenSuggestions by viewModel.hiddenSuggestions.collectAsStateWithLifecycle()
     val penalties by viewModel.suggestionPenalties.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
@@ -482,6 +483,8 @@ private fun FenContent(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
+                            autoPopupEnabled = autoPopupEnabled,
+                            onAutoPopupEnabledChange = viewModel::setAutoPopupEnabled,
                             devUnlocked = devUnlocked,
                             hasUpdate = hasAvailableUpdate(updateState),
                             onOpenAbout = { navController.navigate("about") },

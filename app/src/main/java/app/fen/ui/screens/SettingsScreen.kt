@@ -13,23 +13,32 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.fen.BuildConfig
+import app.fen.autobook.trigger.AutoPopupSettings
 import app.fen.ui.components.DotBadge
 import app.fen.ui.components.FenCard
 import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.components.FenRow
 import app.fen.ui.components.FenSheet
+import app.fen.ui.components.FenSwitch
 import app.fen.ui.components.FenTopBar
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenAccent
+import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSpacing
 import app.fen.update.UpdateVersion
 import app.fen.ui.icons.FenIcons
@@ -47,13 +56,28 @@ fun SettingsScreen(
     hasUpdate: Boolean,
     onOpenAbout: () -> Unit,
     onOpenImageImport: () -> Unit = {},
+    autoPopupEnabled: Boolean = false,
+    onAutoPopupEnabledChange: (Boolean) -> Unit = {},
     showDebug: Boolean = false,
     onSeedDemo: () -> Unit = {},
     onClearData: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showAutoPopupSheet by remember { mutableStateOf(false) }
     var showSeedConfirm by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+
+    fun changeAutoPopup(checked: Boolean) {
+        onAutoPopupEnabledChange(checked)
+        if (
+            checked &&
+            (!AutoPopupSettings.isAccessibilityEnabled(context) ||
+                !AutoPopupSettings.canDrawOverlays(context))
+        ) {
+            showAutoPopupSheet = true
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -83,6 +107,20 @@ fun SettingsScreen(
                         icon = FenIcons.PhotoLibrary,
                         tint = FenAccent.blue,
                         onClick = onOpenImageImport,
+                    )
+                    RowDivider()
+                    FenRow(
+                        title = "支付后弹窗",
+                        subtitle = "支付完成时浮窗记一笔，不打开 Fen",
+                        icon = FenIcons.Payments,
+                        tint = FenAccent.green,
+                        onClick = { showAutoPopupSheet = true },
+                        trailing = {
+                            FenSwitch(
+                                checked = autoPopupEnabled,
+                                onCheckedChange = ::changeAutoPopup,
+                            )
+                        },
                     )
                 }
             }
@@ -170,6 +208,16 @@ fun SettingsScreen(
                             tint = FenAccent.red,
                             onClick = { showClearConfirm = true },
                         )
+                        RowDivider()
+                        FenRow(
+                            title = "测试记账浮窗",
+                            subtitle = "不支付也能预览弹层",
+                            icon = FenIcons.AutoAwesome,
+                            tint = FenAccent.green,
+                            onClick = {
+                                AutoPopupSettings.startOverlay(context, "测试浮窗", force = true)
+                            },
+                        )
                     }
                 }
             }
@@ -204,6 +252,89 @@ fun SettingsScreen(
                         },
                     )
                 }
+            }
+        }
+    }
+
+    if (showAutoPopupSheet) {
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var permissionTick by remember { mutableIntStateOf(0) }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) permissionTick++
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+        val accessibilityEnabled = remember(permissionTick) {
+            AutoPopupSettings.isAccessibilityEnabled(context)
+        }
+        val overlayAllowed = remember(permissionTick) {
+            AutoPopupSettings.canDrawOverlays(context)
+        }
+        FenSheet(onDismiss = { showAutoPopupSheet = false }) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = FenSpacing.screenH)
+                    .padding(bottom = 24.dp),
+            ) {
+                Text(
+                    text = "支付后弹窗",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Fen.colors.ink,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+                Text(
+                    text = "支付完成时浮窗记一笔，不会打开 Fen。金额、分类、备注都由你手动填写。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Fen.colors.inkSoft,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "支持微信、支付宝、云闪付、京东、美团、拼多多、淘宝/天猫、抖音，以及其他带支付成功页面的 App。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Fen.colors.inkFaint,
+                )
+                Spacer(Modifier.height(16.dp))
+                FenCard(radius = FenRadius.tile) {
+                    Column {
+                        FenRow(
+                            title = "启用支付后弹窗",
+                            subtitle = if (autoPopupEnabled) "已开启" else "已关闭",
+                            trailing = {
+                                FenSwitch(
+                                    checked = autoPopupEnabled,
+                                    onCheckedChange = ::changeAutoPopup,
+                                )
+                            },
+                        )
+                        RowDivider()
+                        FenRow(
+                            title = "无障碍服务",
+                            subtitle = if (accessibilityEnabled) "已开启" else "未开启，点此去设置",
+                            icon = FenIcons.Visibility,
+                            tint = FenAccent.blue,
+                            onClick = {
+                                AutoPopupSettings.openAccessibilitySettings(context)
+                            },
+                        )
+                        RowDivider()
+                        FenRow(
+                            title = "悬浮窗权限",
+                            subtitle = if (overlayAllowed) "已授权" else "未授权，点此去授权",
+                            icon = FenIcons.PhoneAndroid,
+                            tint = FenAccent.purple,
+                            onClick = { AutoPopupSettings.openOverlaySettings(context) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "需要同时开启无障碍服务和悬浮窗权限。无障碍只用来读取当前页面的文字，判断是否支付完成，不会自动记账或上传内容。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Fen.colors.inkFaint,
+                )
             }
         }
     }

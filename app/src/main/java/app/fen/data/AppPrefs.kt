@@ -36,6 +36,11 @@ class AppPrefs(context: Context) {
             value.entries.joinToString(";") { "${it.key}:${it.value}" },
         ).apply()
 
+    /** 支付完成后是否自动弹出记账浮层。权限状态是设备级的，不参与云端同步。 */
+    var autoPopupEnabled: Boolean
+        get() = sp.getBoolean(KEY_AUTO_POPUP, false)
+        set(value) = sp.edit().putBoolean(KEY_AUTO_POPUP, value).apply()
+
     /** 最近的搜索关键词，最多 5 个 */
     var searchHistory: List<String>
         get() = (sp.getString(KEY_SEARCH_HISTORY, "") ?: "")
@@ -137,6 +142,7 @@ class AppPrefs(context: Context) {
         set(value) = sp.edit().putString(KEY_UPDATE_SOURCE, value).apply()
 
     private companion object {
+        const val KEY_AUTO_POPUP = "auto_popup_enabled"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_HIDDEN_SUGGESTIONS = "hidden_suggestions"
         const val KEY_PENALTIES = "suggestion_penalties"
