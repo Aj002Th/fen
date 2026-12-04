@@ -56,6 +56,7 @@ object FenIcons {
     val Home: ImageVector = MaterialSymbols.Rounded.Home
     val Inbox: ImageVector = MaterialSymbols.Rounded.Inbox
     val Info: ImageVector = MaterialSymbols.Rounded.Info
+    val Label: ImageVector = MaterialSymbols.Rounded.Label
     val Inventory2: ImageVector = MaterialSymbols.Rounded.Inventory_2
     val KeyboardArrowDown: ImageVector = MaterialSymbols.Rounded.Keyboard_arrow_down
     val KeyboardArrowLeft: ImageVector = MaterialSymbols.Rounded.Keyboard_arrow_left
@@ -77,9 +78,11 @@ object FenIcons {
     val PieChart: ImageVector = MaterialSymbols.Rounded.Pie_chart
     val ReceiptLong: ImageVector = MaterialSymbols.Rounded.Receipt_long
     val RestartAlt: ImageVector = MaterialSymbols.Rounded.Restart_alt
+    val Replay: ImageVector = MaterialSymbols.Rounded.Replay
     val Restaurant: ImageVector = MaterialSymbols.Rounded.Restaurant
     val Restore: ImageVector = MaterialSymbols.Rounded.Settings_backup_restore
     val Schedule: ImageVector = MaterialSymbols.Rounded.Schedule
+    val Savings: ImageVector = MaterialSymbols.Rounded.Savings
     val Science: ImageVector = MaterialSymbols.Rounded.Science
     val Search: ImageVector = MaterialSymbols.Rounded.Search
     val Settings: ImageVector = MaterialSymbols.Rounded.Settings
@@ -88,6 +91,7 @@ object FenIcons {
     val Sort: ImageVector = MaterialSymbols.Rounded.Sort
     val Spa: ImageVector = MaterialSymbols.Rounded.Spa
     val SportsEsports: ImageVector = MaterialSymbols.Rounded.Sports_esports
+    val SwapHoriz: ImageVector = MaterialSymbols.Rounded.Swap_horiz
     val Sync: ImageVector = MaterialSymbols.Rounded.Sync
     val SystemUpdate: ImageVector = MaterialSymbols.Rounded.System_update
     val TableChart: ImageVector = MaterialSymbols.Rounded.Table_chart

@@ -200,7 +200,6 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
-    implementation(libs.compose.material.icons.extended)
     implementation(libs.icons.material.symbols.rounded)
     implementation(libs.okhttp)
     implementation(libs.androidx.activity.compose)

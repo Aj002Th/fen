@@ -195,6 +195,7 @@ FenState(
   - 上传/下载只用于网络传输，不用来表示导入/导出
   - 删除 = `Delete`，清空 = `DeleteSweep`
 - 分类 key 在 `CategoryIcons` 里映射到 `FenIcons`；不要把 Material 图标名散落到页面。
+- 分类语义：`transfer = SwapHoriz`、`refund = Replay`、`uncategorized = Label`、`saving = Savings`。
 
 ### 其它
 

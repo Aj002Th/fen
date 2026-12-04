@@ -41,6 +41,9 @@ fun categoryIcon(key: String?): ImageVector = when (key) {
     "invest" -> FenIcons.TrendingUp
     "other_income" -> FenIcons.AttachMoney
     "debt" -> FenIcons.AccountBalance
-    "saving" -> FenIcons.AccountBalanceWallet
+    "saving" -> FenIcons.Savings
+    "transfer" -> FenIcons.SwapHoriz
+    "refund" -> FenIcons.Replay
+    "uncategorized" -> FenIcons.Label
     else -> FenIcons.Category
 }

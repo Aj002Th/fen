@@ -14,7 +14,7 @@ class BuiltinCategoriesTest {
             BuiltinCategories.expense.map { it.name },
         )
         val transfer = BuiltinCategories.expense.last()
-        assertEquals("saving", transfer.icon)
+        assertEquals("transfer", transfer.icon)
         assertEquals(0xFF5C6B8A, transfer.color)
         assertEquals(TxType.EXPENSE, transfer.type)
     }
@@ -27,8 +27,8 @@ class BuiltinCategoriesTest {
         )
         val transfer = BuiltinCategories.income.first { it.name == "转账" }
         val refund = BuiltinCategories.income.first { it.name == "退款" }
-        assertEquals("saving", transfer.icon)
-        assertEquals("other_income", refund.icon)
+        assertEquals("transfer", transfer.icon)
+        assertEquals("refund", refund.icon)
         assertEquals(0xFF5C6B8A, transfer.color)
         assertEquals(0xFFE07A3E, refund.color)
         assertEquals(TxType.INCOME, transfer.type)
@@ -117,6 +117,16 @@ class BuiltinCategoriesTest {
     }
 
     @Test
+    fun `every builtin icon is selectable in the UI picker`() {
+        BuiltinCategories.all().forEach { category ->
+            org.junit.Assert.assertTrue(
+                "内置分类「${category.name}」的图标不在 CategoryStyle.icons 里",
+                CategoryStyle.isIcon(category.icon),
+            )
+        }
+    }
+
+    @Test
     fun `builtin ids are stable and unique`() {
         assertEquals("builtin:EXPENSE:food", BuiltinCategories.idFor(TxType.EXPENSE, "餐饮"))
         assertEquals("builtin:INCOME:salary", BuiltinCategories.idFor(TxType.INCOME, "工资"))
@@ -125,6 +135,7 @@ class BuiltinCategoriesTest {
         assertEquals("builtin:INCOME:refund", BuiltinCategories.idFor(TxType.INCOME, "退款"))
         assertEquals("builtin:EXPENSE:uncategorized", BuiltinCategories.idFor(TxType.EXPENSE, "未分类"))
         assertEquals("builtin:INCOME:uncategorized", BuiltinCategories.idFor(TxType.INCOME, "未分类"))
+        assertEquals("uncategorized", BuiltinCategories.uncategorized.first().icon)
         assertEquals(
             BuiltinCategories.all().size,
             BuiltinCategories.all().map { it.id }.toSet().size,

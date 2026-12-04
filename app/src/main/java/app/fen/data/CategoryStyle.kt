@@ -11,7 +11,7 @@ object CategoryStyle {
         "digital", "necessity", "beauty", "entertainment", "movie", "music",
         "housing", "medical", "study", "work", "sport", "pet",
         "child", "social", "utilities", "network", "salary", "bonus",
-        "invest", "other_income", "saving",
+        "invest", "other_income", "saving", "transfer", "refund", "uncategorized",
     )
 
     /** 调色板（ARGB）。顺序即颜色选择器的展示顺序。 */
