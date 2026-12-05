@@ -94,11 +94,10 @@ object AutoPopupState {
             val savedAge = now - savedAt
             if (savedAge in 0 until SAVED_FLOW_MS) {
                 val saved = savedAmounts
-                if (saved.isNotEmpty()) {
-                    if (amountTokens.any { it in saved }) return "saved-transaction"
-                } else if (savedAge < SAVED_FLOW_FALLBACK_MS) {
-                    return "saved-flow"
+                if (saved.isNotEmpty() && amountTokens.any { it in saved }) {
+                    return "saved-transaction"
                 }
+                if (savedAge < SAVED_FLOW_FALLBACK_MS) return "saved-flow"
             }
         }
         return null

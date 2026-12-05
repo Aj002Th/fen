@@ -63,8 +63,25 @@ class AutoPopupStateTest {
         )
         assertFalse(
             AutoPopupState.isSuppressed(
-                "com.tencent.mm", 12, "bill-page", setOf("10.00"), now = 5_000L,
+                "com.tencent.mm", 12, "bill-page", setOf("10.00"), now = 7_000L,
             )
+        )
+    }
+
+    @Test
+    fun `a different amount right after save still gets the short flow guard`() {
+        AutoPopupState.markSaved(
+            packageName = "com.tencent.mm",
+            windowId = 11,
+            pageKey = "payment-page",
+            amountTokens = setOf("25.00"),
+            now = 1_000L,
+        )
+        assertEquals(
+            "saved-flow",
+            AutoPopupState.suppressionReason(
+                "com.tencent.mm", 12, "bill-page", setOf("10.00"), now = 3_000L,
+            ),
         )
     }
 
