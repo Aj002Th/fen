@@ -147,14 +147,24 @@ class PaymentAccessibilityService : AccessibilityService() {
         val excluded = PaymentPageRules.isListOrEntryPage(page)
         val matchedRule = PaymentPageRules.match(page)
         val pageKey = PaymentTriggerDetector.pageKey(page)
+        val amountTokens = page.amountTokens()
         val now = System.currentTimeMillis()
-        val suppression = AutoPopupState.suppressionReason(packageName, windowId, pageKey, now)
+        val suppression = AutoPopupState.suppressionReason(
+            packageName = packageName,
+            windowId = windowId,
+            pageKey = pageKey,
+            amountTokens = amountTokens,
+            now = now,
+        )
 
         if (BuildConfig.DEBUG) {
             logPage(page, windowId, eventType, excluded, matchedRule, suppression)
         }
         if (suppression != null) {
-            Log.i(TAG, "suppressed pkg=$packageName win=$windowId reason=$suppression")
+            Log.i(
+                TAG,
+                "suppressed pkg=$packageName win=$windowId reason=$suppression amounts=$amountTokens",
+            )
             return
         }
 
@@ -167,6 +177,7 @@ class PaymentAccessibilityService : AccessibilityService() {
             pagePackage = packageName,
             pageKey = pageKey,
             windowId = windowId,
+            amountTokens = amountTokens.toList(),
         )
         Log.i(
             TAG,

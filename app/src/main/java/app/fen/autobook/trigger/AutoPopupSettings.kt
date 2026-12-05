@@ -73,6 +73,7 @@ object AutoPopupSettings {
         pagePackage: String = "",
         pageKey: String = "",
         windowId: Int = -1,
+        amountTokens: List<String> = emptyList(),
         force: Boolean = false,
     ): Boolean {
         if (!canDrawOverlays(context)) return false
@@ -82,6 +83,10 @@ object AutoPopupSettings {
             .putExtra(BookkeepingOverlayService.EXTRA_PAGE_PACKAGE, pagePackage)
             .putExtra(BookkeepingOverlayService.EXTRA_PAGE_KEY, pageKey)
             .putExtra(BookkeepingOverlayService.EXTRA_WINDOW_ID, windowId)
+            .putStringArrayListExtra(
+                BookkeepingOverlayService.EXTRA_AMOUNT_TOKENS,
+                ArrayList(amountTokens),
+            )
         return runCatching {
             ContextCompat.startForegroundService(context, intent)
         }.onFailure {

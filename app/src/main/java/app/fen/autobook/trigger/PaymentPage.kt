@@ -35,6 +35,14 @@ data class PageContext(
     fun hasAmountText(): Boolean =
         lines.any { AMOUNT_TEXT_REGEX.containsMatchIn(it) }
 
+    /** 页面里出现的金额，统一成纯数字，用来识别“同一笔支付”的后续账单页。 */
+    fun amountTokens(): Set<String> = lines.flatMap { line ->
+        AMOUNT_TEXT_REGEX.findAll(line)
+            .map { it.value.replace(Regex("[^0-9.]"), "") }
+            .filter { it.isNotBlank() }
+            .toList()
+    }.toSet()
+
     companion object {
         val AMOUNT_TEXT_REGEX = Regex(
             """[¥￥]\s*\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s*元""",

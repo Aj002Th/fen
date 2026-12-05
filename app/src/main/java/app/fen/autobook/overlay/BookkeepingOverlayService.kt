@@ -46,6 +46,7 @@ class BookkeepingOverlayService : Service() {
     private var pagePackage: String = ""
     private var pageKey: String = ""
     private var pageWindowId: Int = -1
+    private var pageAmountTokens: Set<String> = emptySet()
     private val closeRequest = MutableStateFlow(0)
 
     override fun onCreate() {
@@ -74,6 +75,10 @@ class BookkeepingOverlayService : Service() {
             pagePackage = intent?.getStringExtra(EXTRA_PAGE_PACKAGE).orEmpty()
             pageKey = intent?.getStringExtra(EXTRA_PAGE_KEY).orEmpty()
             pageWindowId = intent?.getIntExtra(EXTRA_WINDOW_ID, -1) ?: -1
+            pageAmountTokens = intent
+                ?.getStringArrayListExtra(EXTRA_AMOUNT_TOKENS)
+                ?.toSet()
+                .orEmpty()
             showOverlay(intent?.getStringExtra(EXTRA_SOURCE_LABEL).orEmpty())
         }
         return START_NOT_STICKY
@@ -136,10 +141,17 @@ class BookkeepingOverlayService : Service() {
                                 note = note,
                                 occurredAt = occurredAt,
                             )
+                            AutoPopupState.markSaved(
+                                packageName = pagePackage,
+                                windowId = pageWindowId,
+                                pageKey = pageKey,
+                                amountTokens = pageAmountTokens,
+                            )
                             if (BuildConfig.DEBUG) {
                                 Log.i(
                                     "FenAutoPopup",
-                                    "overlay saved pkg=$pagePackage win=$pageWindowId",
+                                    "overlay saved pkg=$pagePackage win=$pageWindowId " +
+                                        "amounts=$pageAmountTokens",
                                 )
                             }
                             Toast.makeText(this@BookkeepingOverlayService, "已记一笔", Toast.LENGTH_SHORT).show()
@@ -188,6 +200,7 @@ class BookkeepingOverlayService : Service() {
             packageName = pagePackage,
             windowId = pageWindowId,
             pageKey = pageKey,
+            amountTokens = pageAmountTokens,
         )
         view.requestFocus()
     }
@@ -261,6 +274,7 @@ class BookkeepingOverlayService : Service() {
         const val EXTRA_PAGE_PACKAGE = "page_package"
         const val EXTRA_PAGE_KEY = "page_key"
         const val EXTRA_WINDOW_ID = "window_id"
+        const val EXTRA_AMOUNT_TOKENS = "amount_tokens"
         const val ACTION_DISMISS = "app.fen.action.DISMISS_OVERLAY"
         private const val CHANNEL_ID = "bookkeeping_overlay"
         private const val NOTIFICATION_ID = 4202
