@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Fen</string>
+    <string name="accessibility_service_label">Fen 支付后弹窗</string>
+    <string name="accessibility_service_description">支付完成时读取当前页面文字，判断是否需要弹出记账浮层。只用于触发浮层，不会自动记录或上传页面内容。</string>
 </resources>

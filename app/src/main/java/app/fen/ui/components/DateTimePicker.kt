@@ -50,13 +50,32 @@ fun DateTimePickerSheet(
     onDismiss: () -> Unit,
     onConfirm: (LocalDateTime) -> Unit,
 ) {
+    FenSheet(onDismiss = onDismiss) {
+        DateTimePickerContent(
+            initial = initial,
+            onDismiss = onDismiss,
+            onConfirm = onConfirm,
+            modifier = Modifier.padding(horizontal = FenSpacing.screenH).padding(bottom = 24.dp),
+        )
+    }
+}
+
+/**
+ * 与 [DateTimePickerSheet] 相同的内容，但可以嵌在悬浮窗里直接显示（不创建 Dialog）。
+ */
+@Composable
+fun DateTimePickerContent(
+    initial: LocalDateTime,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalDateTime) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var cursorMonth by remember { mutableStateOf(YearMonth.from(initial)) }
     var selectedDate by remember { mutableStateOf(initial.toLocalDate()) }
     var hour by remember { mutableStateOf(initial.hour) }
     var minute by remember { mutableStateOf(initial.minute) }
 
-    FenSheet(onDismiss = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = FenSpacing.screenH).padding(bottom = 24.dp)) {
+        Column(modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "选择时间",
@@ -164,7 +183,6 @@ fun DateTimePickerSheet(
                 )
             }
         }
-    }
 }
 
 @Composable

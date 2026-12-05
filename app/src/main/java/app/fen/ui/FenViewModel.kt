@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.fen.FenApp
 import app.fen.autobook.classify.MerchantKey
+import app.fen.autobook.trigger.AutoPopupSettings
 import app.fen.data.FenBackupCodec
 import app.fen.data.ImportBatch
 import app.fen.data.Snapshot
@@ -79,6 +80,14 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _themeMode = MutableStateFlow(syncedPrefs.themeMode())
     val themeMode: StateFlow<Int> = _themeMode.asStateFlow()
+
+    private val _autoPopupEnabled = MutableStateFlow(prefs.autoPopupEnabled)
+    val autoPopupEnabled: StateFlow<Boolean> = _autoPopupEnabled.asStateFlow()
+
+    fun setAutoPopupEnabled(enabled: Boolean) {
+        AutoPopupSettings.setEnabled(fenApp, enabled)
+        _autoPopupEnabled.value = enabled
+    }
 
     private val _hiddenSuggestions = MutableStateFlow(syncedPrefs.hiddenSuggestions())
     val hiddenSuggestions: StateFlow<Set<String>> = _hiddenSuggestions.asStateFlow()
