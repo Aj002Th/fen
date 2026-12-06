@@ -1,7 +1,8 @@
 name: Prepare Release
 
-# 手动触发：自动递增 version.properties，创建 release/x.y.z 分支并开 PR。
-# PR 合并后由 release.yml 构建、打 tag、发布 GitHub Release。
+# 手动触发：从 dev 自动递增 version.properties，创建 release/x.y.z 分支并开 PR 到 dev。
+# 合并回 dev 后，维护者再开 dev -> master 发版 PR；合并到 master 后由 release.yml
+# 构建、打 tag、发布 GitHub Release。
 # 适合大版本或需要人工确认版本号/Release Notes 的场景。
 
 on:
@@ -26,10 +27,10 @@ jobs:
     name: prepare
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout master
+      - name: Checkout dev
         uses: actions/checkout@v4
         with:
-          ref: master
+          ref: dev
           fetch-depth: 0
 
       - name: Warn if releases are disabled
@@ -102,7 +103,7 @@ jobs:
           git push origin "$branch"
 
           gh pr create \
-            --base master \
+            --base dev \
             --head "$branch" \
             --title "release: $VERSION" \
             --body "自动创建的 release PR。
@@ -110,4 +111,5 @@ jobs:
           - versionName: $VERSION
           - versionCode: $CODE
 
-          合并后 Release workflow 会构建签名 APK、创建 tag v$VERSION 并发布 GitHub Release。"
+          先合并回 dev 做集成验收；确认后由维护者开 dev -> master 发版 PR。
+          合并到 master 后 Release workflow 会构建签名 APK、创建 tag v$VERSION 并发布 GitHub Release。"

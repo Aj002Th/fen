@@ -60,6 +60,14 @@ gradlew.bat :app:assembleDebug
 
 界面规范见 [UI_GUIDELINES.md](UI_GUIDELINES.md)：颜色、圆角、间距、组件与交互都以那份文档为准。
 
+## 分支与发布
+
+- `master`：发版分支，只接受来自 `dev` 的发布 PR。
+- `dev`：集成分支，日常功能、修复和杂务 PR 都合并到这里。
+- 功能分支从最新 `origin/dev` 拉出，开发版包名为 `app.fen.dev.<分支名>`；`dev` 自己的集成版是 `app.fen.dev.dev`。
+- 发版：`release/x.y.z` 从 `dev` 拉出并只修改 `version.properties`，先合并回 `dev`；确认后开 `dev → master` PR，合并到 `master` 后由 Release workflow 构建、打 tag 并发布。
+- 正式版 `app.fen` 只在明确发版时更新。
+
 ## 技术栈
 
 Kotlin · Jetpack Compose · Material 3 · SQLite。minSdk 26，targetSdk 37。

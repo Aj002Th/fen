@@ -1,10 +1,10 @@
 name: Release
 
 # 发版流程：
-#   1. 从 master 开 release/<version> 分支
-#   2. 只修改 version.properties（versionCode +1，versionName 改成 x.y.z）
-#   3. 提 PR、人工验收、合并到 master
-#   4. 本 workflow 读取 version.properties，构建签名 release，自动打 tag 并发布 GitHub Release
+#   1. 在 dev 上运行 Prepare Release，创建 release/<version> PR 并合并回 dev
+#   2. 在 dev 完成集成验收后，维护者开 dev -> master 发版 PR
+#   3. 合并到 master 后，本 workflow 读取 version.properties，构建签名 release，
+#      自动打 tag 并发布 GitHub Release
 #
 # 前置配置：4 个签名 secrets + RELEASES_ENABLED 变量（GitHub 仓库设置里配置一次）。
 

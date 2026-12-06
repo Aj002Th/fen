@@ -22,6 +22,16 @@
 
 ## 开发流程
 
-- 新功能从最新 master 开 `feat/<name>` worktree，开发版包名 `app.fen.dev.feat_<name>`。
-- 没有用户在手机上人工验收，不合并 master。
-- 日常合并只更新 master 开发版 `app.fen.dev.master`；正式版 `app.fen` 只在明确发版时更新。
+- `master` 是发版分支，只接受来自 `dev` 的发版 PR，不直接提交功能。
+- `dev` 是集成分支；功能、修复、杂务分支都从最新 `origin/dev` 拉出，PR 目标也是 `dev`。
+- 功能分支使用 `feat/<name>`、`fix/<name>` 或 `chore/<name>`，开发版包名 `app.fen.dev.<分支名>`。
+- 没有用户在手机上人工验收，不合并到 `dev`。
+- 日常集成验收使用 `dev` 开发版 `app.fen.dev.dev`；正式版 `app.fen` 只在明确发版时更新。
+- 发版：`release/x.y.z` 分支从 `dev` 拉出并只改 `version.properties`，先合并回 `dev`；确认后开 `dev → master` PR，合并后由 Release workflow 构建、打 tag、发布。
+
+### GitHub 仓库设置
+
+- `master`：保护分支，要求 PR、至少 1 个批准、CI 通过、禁止直接 push。
+- `dev`：保护分支，要求 PR、至少 1 个批准、CI 通过、禁止直接 push。
+- 只允许维护者批准合并；功能 PR 的 base 选 `dev`。
+- Release workflow 依赖 `RELEASES_ENABLED` 和签名 secrets，发版前确认已配置。
