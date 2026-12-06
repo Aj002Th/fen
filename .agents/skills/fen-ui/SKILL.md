@@ -37,7 +37,7 @@ Fen 的 UI 规范在仓库根目录 `UI_GUIDELINES.md`（唯一事实来源）�
 
 ## 开发流程
 
-新功能从最新 master 开 `feat/<name>` worktree，装 `app.fen.dev.feat_<name>` 开发版；用户手机人工验收后才能合并。日常合并只更新 `app.fen.dev.master`；正式版只在明确发版时更新。详见 `.agents/skills/fen-worktree/SKILL.md`。
+功能/修复分支从最新 `origin/dev` 开 worktree，装 `app.fen.dev.<分支名>` 开发版；用户手机人工验收后才能合并到 `dev`。日常集成验收使用 `app.fen.dev.dev`；正式版只在发版时由 `dev` 合并到 `master`。详见 `.agents/skills/fen-worktree/SKILL.md`。
 
 ## 规范缺一条时
 
