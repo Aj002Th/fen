@@ -115,6 +115,10 @@ class McpController(
     }
 
     fun startServer() {
+        if (!config.enabled) {
+            _state.value = McpServerState.Stopped
+            return
+        }
         val current = _state.value
         if (current is McpServerState.Running || current is McpServerState.Starting) return
         if (Build.VERSION.SDK_INT >= 37 && !config.localOnly &&
@@ -122,6 +126,7 @@ class McpController(
             PackageManager.PERMISSION_GRANTED
         ) {
             _state.value = McpServerState.Error("需要本地网络权限")
+            McpService.stop(context)
             return
         }
         _state.value = McpServerState.Starting
@@ -178,8 +183,10 @@ class McpController(
                 startIdleWatch()
                 Log.i("FenMcp", "running on $port")
             } catch (e: Exception) {
+                server?.stop()
                 server = null
                 _state.value = McpServerState.Error(e.message ?: "服务启动失败")
+                McpService.stop(context)
                 Log.e("FenMcp", "start failed", e)
             }
         }
@@ -191,12 +198,14 @@ class McpController(
         context.stopService(Intent(context, McpService::class.java))
     }
 
-    fun stopServer() {
+    fun stopServer(preserveError: Boolean = false) {
         expiryJob?.cancel()
         idleJob?.cancel()
         server?.stop()
         server = null
-        _state.value = McpServerState.Stopped
+        if (!preserveError || _state.value !is McpServerState.Error) {
+            _state.value = McpServerState.Stopped
+        }
     }
 
     fun setWriteDuration(durationMs: Long?) {
@@ -206,6 +215,8 @@ class McpController(
     }
 
     fun token(): String = config.token
+
+    fun enabled(): Boolean = config.enabled
 
     fun port(): Int = config.port
 
