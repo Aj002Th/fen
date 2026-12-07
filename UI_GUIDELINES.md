@@ -202,6 +202,7 @@ FenState(
 - `AmountText`：大金额 + ¥ 前缀
 - `IconBadge` / `ImageBadge` / `CircleAction`
 - `SearchField`
+- `FenTextField`：统一输入框，field 14dp 圆角；备份、导入、MCP 等表单不再直接用 Material `OutlinedTextField`
 - `DayHeader` / `TransactionRow`
 - `FenSwitch`
 - `FenState` / `EmptyState`（空态、错误、完成）
@@ -274,7 +275,7 @@ LazyColumn(
 
 - `Color(0x...)` / `Color.White` / `Color.Black` 出现在 `theme/` 之外。
 - `RoundedCornerShape(16.dp)` 这类裸数字；必须用 `FenRadius`。
-- 直接使用 Material `AlertDialog`、`ModalBottomSheet`、`Button`、`TextButton`。
+- 直接使用 Material `AlertDialog`、`ModalBottomSheet`、`Button`、`TextButton`、`Checkbox`、`OutlinedTextField`。
 - 在页面里复制 `SettingItem` / `AboutRow` / `SearchRow` / `DayHeader` / `SelectChip`。
 - 同一角色同时存在 22/24、16/18 两种圆角。
 - 把 `link` 蓝当图标底色。
@@ -282,7 +283,7 @@ LazyColumn(
 
 ## 10. 自动守卫
 
-`app/src/test/java/app/fen/ui/UiStyleGuardTest.kt` 会扫描 `ui/` 源码，发现裸颜色、裸圆角、`AlertDialog`、`ModalBottomSheet` 就失败。
+`app/src/test/java/app/fen/ui/UiStyleGuardTest.kt` 会扫描 `app/src/main/java/app/fen` 下的全部 Kotlin 源码，发现裸颜色、裸圆角、Material `AlertDialog`/`ModalBottomSheet`/`Button`/`TextButton`/`Checkbox`、直接 `OutlinedTextField` 或图标库引用就失败。
 
 ```bash
 ./gradlew :app:testDebugUnitTest

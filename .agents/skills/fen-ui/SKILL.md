@@ -17,7 +17,7 @@ Fen 的 UI 规范在仓库根目录 `UI_GUIDELINES.md`（唯一事实来源）�
 - 按钮 `FenButton` / `FenTextAction`；Chip `FenChip`；弹层 `FenSheet`；对话框 `FenDialog/FenConfirmDialog/FenInfoDialog`；开关 `FenSwitch`。
 - 主按钮 ink + onInk；危险确认 expense + `destructive = true`；link 只做文字。
 - 金额和数字加 `.money()`。
-- 不直接使用 Material `AlertDialog`、`ModalBottomSheet`、`Button`、`TextButton`。
+- 不直接使用 Material `AlertDialog`、`ModalBottomSheet`、`Button`、`TextButton`、`Checkbox`、`OutlinedTextField`。
 
 ## 图标
 

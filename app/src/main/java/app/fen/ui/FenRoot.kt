@@ -84,7 +84,7 @@ import app.fen.autobook.capture.BatchSelection
 import app.fen.autobook.capture.ImageImportState
 import app.fen.autobook.classify.DuplicateDetector
 import app.fen.autobook.model.ParsedBill
-import app.fen.autobook.ui.BatchConfirmSheet
+import app.fen.ui.components.BatchConfirmSheet
 import app.fen.data.TxType
 import app.fen.ui.screens.AddTransactionScreen
 import app.fen.ui.screens.AboutScreen
