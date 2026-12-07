@@ -1,17 +1,14 @@
 package app.fen.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import app.fen.ui.icons.FenIcons
@@ -33,9 +30,7 @@ fun FenDragHandle(
 
     Box(
         modifier = modifier
-            .size(FenSize.iconButton)
-            .clip(CircleShape)
-            .background(Fen.colors.surfaceMuted)
+            .size(FenSize.iconBadge)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { currentOnDragStart() },
@@ -52,7 +47,7 @@ fun FenDragHandle(
         Icon(
             imageVector = FenIcons.DragIndicator,
             contentDescription = contentDescription,
-            tint = if (dragging) Fen.colors.ink else Fen.colors.inkSoft,
+            tint = if (dragging) Fen.colors.ink else Fen.colors.inkFaint,
             modifier = Modifier.size(20.dp),
         )
     }

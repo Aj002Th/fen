@@ -480,7 +480,7 @@ private fun DraggableCategoryRow(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 106.dp)
+                    .padding(start = 102.dp)
                     .height(1.dp)
                     .background(Fen.colors.divider),
             )
