@@ -5,16 +5,10 @@ import androidx.core.content.edit
 import app.fen.data.AppPrefs
 import app.fen.data.StatsBoardConfig
 
-/**
- * 跟着设备走的长期设置，每一项自己记修改时间。
- *
- * 搜索历史、统计页停在哪一段、网盘凭证都不在这里。
- */
 class SyncedPrefs(context: Context, private val prefs: AppPrefs) {
 
     private val sp = context.getSharedPreferences("fen_sync_settings", Context.MODE_PRIVATE)
 
-    /** 由 FenApp 在启动时填好，写给每条设置的 updatedBy。 */
     var deviceId: String = ""
 
     fun themeMode(): Int = prefs.themeMode
@@ -44,7 +38,6 @@ class SyncedPrefs(context: Context, private val prefs: AppPrefs) {
         if (old.summaryShowEmpty != config.summaryShowEmpty) touch(KEY_STATS_SUMMARY)
     }
 
-    /** 当前全部同步设置，带着各自的修改时间和设备。 */
     fun snapshot(): List<SyncedSetting> = buildList {
         add(setting(KEY_THEME, prefs.themeMode.toString()))
         add(setting(KEY_STATS_ORDER, prefs.statsSectionOrder.joinToString(",")))
@@ -56,7 +49,6 @@ class SyncedPrefs(context: Context, private val prefs: AppPrefs) {
         }
     }
 
-    /** 把合并后的设置写回本机，连同它们原来的修改时间。 */
     fun apply(settings: List<SyncedSetting>) {
         var theme: Int? = null
         var order: List<String>? = null

@@ -8,7 +8,6 @@ import app.fen.data.TxType
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 把识别草稿和批量结果写进 saved instance state，旋转/进程重建后还能恢复。 */
 val ParsedBillSaver: Saver<ParsedBill?, String> = Saver(
     save = { bill -> bill?.toJson()?.toString().orEmpty() },
     restore = { text ->

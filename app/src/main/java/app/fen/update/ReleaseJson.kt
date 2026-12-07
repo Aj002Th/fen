@@ -3,7 +3,6 @@ package app.fen.update
 import org.json.JSONException
 import org.json.JSONObject
 
-/** 把 GitHub `/releases/latest` 的 JSON 转成 [UpdateRelease]。 */
 object ReleaseJson {
 
     private const val DIGEST_PREFIX = "sha256:"

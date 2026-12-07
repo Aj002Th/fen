@@ -67,7 +67,6 @@ object MerchantExtractor {
         for (word in noise) {
             value = value.removePrefix(word).removeSuffix(word).trim()
         }
-        // OCR 有时把标签和内容连成一行，或输出繁体「商戶全稱」。
         value = value.replace(labelPrefix, "").trim()
         return value
     }

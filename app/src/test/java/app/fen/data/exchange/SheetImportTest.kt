@@ -34,11 +34,9 @@ class SheetImportTest {
         assertEquals(2100L, expense.amount)
         assertEquals("美团收银", expense.note)
 
-        // 0 元保留
         assertEquals(0L, result.records[2].amount)
         assertFalse(result.records[2].isTransfer)
 
-        // 二级分类不参与映射
         assertEquals("餐饮", result.records[3].sourceCategory)
     }
 
@@ -58,7 +56,6 @@ class SheetImportTest {
         assertEquals(TxType.INCOME, result.records[0].type)
         assertTrue(result.records[1].isTransfer)
         assertEquals(TxType.EXPENSE, result.records[1].type)
-        // 非 CNY 被跳过并给出提示
         assertEquals(1, result.skipped.size)
         assertTrue(result.warnings.any { it.contains("CNY") })
     }
@@ -111,7 +108,6 @@ class SheetImportTest {
     @Test
     fun sourceChecks() {
         val csv = FenTemplate.content().toByteArray(Charsets.UTF_8)
-        // 选「Fen 完整备份」但给 CSV → 明确报错
         var thrown = false
         try {
             FileDecode.parse("x.csv", csv, ImportSource.FEN_JSON)
@@ -121,7 +117,6 @@ class SheetImportTest {
         }
         assertTrue(thrown)
 
-        // 自动识别可以正常读 CSV
         val parsed = FileDecode.parse("x.csv", csv, ImportSource.AUTO)
         assertTrue(parsed is ParsedFile.Sheet)
         assertEquals(2, (parsed as ParsedFile.Sheet).result.records.size)
@@ -163,10 +158,6 @@ class SheetImportTest {
         assertEquals(1, result.records.count { it.suspectDuplicate })
     }
 
-    /**
-     * 真实 iCost 导出回归测试。样本不提交到仓库，用环境变量指定：
-     *   $env:ICOST_SAMPLE="C:\path\to\iCost.xlsx"
-     */
     @Test
     fun realIcostExportIfPresent() {
         val path = System.getenv("ICOST_SAMPLE") ?: return
@@ -182,14 +173,12 @@ class SheetImportTest {
         assertEquals(3294, result.records.count { it.type == TxType.EXPENSE })
         assertEquals(294, result.records.count { it.type == TxType.INCOME })
         assertEquals(49, result.records.count { it.amount == 0L })
-        // 这份导出里「转账」是分类而不是类型，方向已由支出/收入列给出，不需要再套转账策略
         assertEquals(0, result.records.count { it.isTransfer })
         assertEquals(400, result.records.count { it.sourceCategory == "转账" })
         assertEquals(13, result.records.count { it.suspectDuplicate })
         assertEquals(16_095_092L, result.records.filter { it.type == TxType.EXPENSE }.sumOf { it.amount })
         assertEquals(5_130_006L, result.records.filter { it.type == TxType.INCOME }.sumOf { it.amount })
 
-        // 微信交易类型与支付宝/手工分类在账户维度上完全分开
         assertEquals(
             2731,
             result.records.count {

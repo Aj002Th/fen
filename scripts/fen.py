@@ -37,9 +37,9 @@ _ADB: Path | None = None
 _SDK: Path | None = None
 
 
-# --------------------------------------------------------------------------
-# 环境探测
-# --------------------------------------------------------------------------
+
+
+
 
 def setup_console() -> None:
     """让中文在管道/重定向里也按 UTF-8 输出，避免 Windows 上乱码。"""
@@ -191,7 +191,7 @@ def gradle_command() -> list[str]:
     if not wrapper.is_file():
         raise SystemExit(f"找不到 Gradle Wrapper: {wrapper}")
     if not IS_WINDOWS and not os.access(wrapper, os.X_OK):
-        # 某些 checkout 会丢掉执行位，直接交给 sh 也能跑。
+
         return ["sh", str(wrapper)]
     return [str(wrapper)]
 
@@ -231,9 +231,9 @@ def python_cmd() -> str:
     return "python" if IS_WINDOWS else "python3"
 
 
-# --------------------------------------------------------------------------
-# 命令与设备
-# --------------------------------------------------------------------------
+
+
+
 
 def build_env() -> dict[str, str]:
     env = dict(os.environ)
@@ -439,9 +439,9 @@ def install_apk(
         print(f"截图: {os.path.relpath(path, ROOT)}")
 
 
-# --------------------------------------------------------------------------
-# 验收
-# --------------------------------------------------------------------------
+
+
+
 
 RESULTS: list[tuple[str, bool, str]] = []
 
@@ -451,7 +451,7 @@ def check(name: str, fn) -> None:
         detail = fn() or ""
         RESULTS.append((name, True, detail))
         print(f"[PASS] {name} {detail}".rstrip())
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         RESULTS.append((name, False, str(exc)))
         print(f"[FAIL] {name}: {exc}")
 
@@ -684,9 +684,9 @@ def cmd_accept(args: argparse.Namespace) -> int:
     return 0 if passed == total else 1
 
 
-# --------------------------------------------------------------------------
-# 投屏
-# --------------------------------------------------------------------------
+
+
+
 
 def cmd_mirror(args: argparse.Namespace) -> int:
     serial = args.serial or pick_device(wait=10)
@@ -733,9 +733,9 @@ def cmd_mirror(args: argparse.Namespace) -> int:
     return 0
 
 
-# --------------------------------------------------------------------------
-# Worktree
-# --------------------------------------------------------------------------
+
+
+
 
 def slug(name: str) -> str:
     safe = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
@@ -908,9 +908,9 @@ def cmd_worktree_remove(args: argparse.Namespace) -> int:
     return 0
 
 
-# --------------------------------------------------------------------------
-# 发布
-# --------------------------------------------------------------------------
+
+
+
 
 def cmd_release(args: argparse.Namespace) -> int:
     if not args.yes:
@@ -931,9 +931,9 @@ def cmd_release(args: argparse.Namespace) -> int:
     return 0
 
 
-# --------------------------------------------------------------------------
-# 环境自检
-# --------------------------------------------------------------------------
+
+
+
 
 def cmd_doctor(args: argparse.Namespace) -> int:
     print("Fen doctor")
@@ -995,9 +995,9 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
-# --------------------------------------------------------------------------
-# 命令行
-# --------------------------------------------------------------------------
+
+
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(

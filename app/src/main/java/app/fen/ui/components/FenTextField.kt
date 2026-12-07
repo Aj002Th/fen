@@ -11,7 +11,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 
-/** 统一输入框：field 14dp 圆角、Fen 颜色、错误态和 supporting text 一致。 */
 @Composable
 fun FenTextField(
     value: String,

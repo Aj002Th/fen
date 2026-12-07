@@ -160,7 +160,6 @@ private fun tabForward(initial: NavBackStackEntry, target: NavBackStackEntry): B
     return if (from != null && to != null) to > from else true
 }
 
-/** 返回 null 时交给 NavHost 的横滑；根页互切仍然瞬间切换。 */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.rootEnterOrNone(
     isPop: Boolean,
 ): EnterTransition? =
@@ -355,7 +354,6 @@ private fun FenContent(
         }
         pendingDraftSave = null
         showDuplicateDialog = false
-        // 「再记一笔」保留当前确认页继续录，与手工记账一致；正常保存才关闭。
         if (!andContinue) {
             scope.launch {
                 addOffset.animateTo(1f, fenFloat)
@@ -405,7 +403,6 @@ private fun FenContent(
         if (BuildConfig.DEBUG) {
             android.util.Log.d("SmartImport", "back draftAge=$age")
         }
-        // 相册/分享返回时可能补发一次 BACK，刚打开时忽略，避免把 draft 立刻清掉。
         if (age >= 800) {
             dismissDraft()
         }
@@ -417,7 +414,6 @@ private fun FenContent(
 
     LaunchedEffect(showAdd, draftBill, batchEditIndex) {
         if (showAdd || draftBill != null || batchEditIndex != null) {
-            // 从搜索页/备注框进入记账层时先收键盘，避免 IME 把底部按钮挤扁。
             focusManager.clearFocus()
             keyboard?.hide()
             addOffset.animateTo(0f, fenFloat)
@@ -1048,4 +1044,3 @@ private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAd
         }
     }
 }
-

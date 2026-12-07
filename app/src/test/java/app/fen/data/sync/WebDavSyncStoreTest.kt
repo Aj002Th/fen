@@ -88,7 +88,6 @@ class WebDavSyncStoreTest {
 
     @Test
     fun unimplementedPrivilegePropertyIsUnknownNotReadOnly() {
-        // WsgiDAV 会把没实现的属性原样回一个 404 的空元素。
         val xml = """
             <ns0:multistatus xmlns:ns0="DAV:"><ns0:response><ns0:propstat><ns0:prop>
             <ns0:getetag /><ns0:current-user-privilege-set />

@@ -8,13 +8,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/**
- * Fen 自己的 CSV 格式：`日期,类型,金额,分类,备注`。
- *
- * 面向人和 Excel：金额永远是无符号两位小数，收支由「类型」列决定；
- * 分类写名字而不是 id，方便用户在表格里直接改。
- * 如果需要无损往返（id / 图标 / 颜色），用 JSON 备份。
- */
 object FenCsv {
 
     val header: List<String> = listOf("日期", "类型", "金额", "分类", "备注")

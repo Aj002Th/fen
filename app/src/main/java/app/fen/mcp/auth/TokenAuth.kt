@@ -21,14 +21,12 @@ object TokenAuth {
         )
     }
 
-    /** 审计里只存指纹，不存 token 原文。 */
     fun fingerprint(token: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(token.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
             .take(8)
 
-    /** MCP 头部允许 =?base64?...?= 哨兵，工具名正常不会用到，但按规范解析。 */
     fun decodeHeaderValue(value: String): String? {
         if (!value.startsWith("=?base64?") || !value.endsWith("?=")) return value
         return try {

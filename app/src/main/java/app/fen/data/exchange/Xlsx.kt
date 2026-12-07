@@ -6,14 +6,6 @@ import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.SAXParserFactory
 
-/**
- * 最小 XLSX 读取器：不依赖 Apache POI。
- *
- * 只做导入需要的事：读第一个工作表、共享字符串、内联字符串和数字。
- * 不处理样式/公式/图片；日期样式会以 Excel 序列号返回，由 [parseDateTimeToMillis] 兜底。
- *
- * iCost 导出的 `<dimension ref="A1"/>` 是错的，所以这里完全按 `<row>` / `<c r="...">` 遍历。
- */
 object Xlsx {
 
     private const val MAX_ROWS = 200_000
@@ -146,7 +138,6 @@ object Xlsx {
 
     private fun tag(qName: String?): String = qName?.substringAfterLast(':') ?: ""
 
-    /** "AB12" → 27（0-based） */
     private fun columnIndex(ref: String?): Int? {
         if (ref.isNullOrEmpty()) return null
         var value = 0

@@ -1,6 +1,5 @@
 package app.fen.data.exchange
 
-/** Fen 自己的导入模板：CSV，用户可以直接用 Excel / WPS 填。 */
 object FenTemplate {
 
     val header: List<String> = listOf("日期", "类型", "金额", "分类", "备注")

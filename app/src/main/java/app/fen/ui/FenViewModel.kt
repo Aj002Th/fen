@@ -46,16 +46,13 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.UUID
 
-/** 开启前检查目录的界面状态。 */
 sealed interface CloudProbe {
     data object Idle : CloudProbe
     data object Checking : CloudProbe
     data class Ready(
         val hasRemote: Boolean,
-        /** 刚刚由用户点「创建目录」建出来，界面给一个明确的成功反馈。 */
         val justCreated: Boolean = false,
     ) : CloudProbe
-    /** 目录不存在。可以现场建出来，也可以去网盘里建好再检查。 */
     data object Missing : CloudProbe
     data object Creating : CloudProbe
     data class Failed(val message: String) : CloudProbe
@@ -125,7 +122,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         syncEngine.onLocalChange()
     }
 
-    /** 长按常用分类：降低它在推荐里的权重 */
     fun penalizeSuggestion(categoryId: String) {
         syncedPrefs.penalizeSuggestion(categoryId)
         _penalties.value = syncedPrefs.penalties()
@@ -143,8 +139,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         prefs.searchHistory = emptyList()
         _searchHistory.value = emptyList()
     }
-
-    /* ------------------------------ 统计看板 ------------------------------ */
 
     fun setStatsMode(mode: StatsMode) {
         _statsMode.value = mode
@@ -185,13 +179,11 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         prefs.statsRangeSelectedAt = System.currentTimeMillis()
     }
 
-    /** 3 分钟内刚选过范围就沿用，不重复弹框。 */
     fun shouldPromptForStatsRange(): Boolean {
         val last = prefs.statsRangeSelectedAt
         return last <= 0L || System.currentTimeMillis() - last > STATS_RANGE_FRESH_MS
     }
 
-    /** 进入“范围”且沿用旧区间时刷新时间，让连续使用不会反复弹框。 */
     fun touchStatsRange() {
         prefs.statsRangeSelectedAt = System.currentTimeMillis()
     }
@@ -348,8 +340,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         write { repository.clearTransactions() }
     }
 
-    /* ------------------------------ 云端同步 ------------------------------ */
-
     val cloudSync: StateFlow<CloudSyncState> = syncEngine.state
 
     private val _cloudProbe = MutableStateFlow<CloudProbe>(CloudProbe.Idle)
@@ -358,7 +348,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
     private val _cloudEnableError = MutableStateFlow<String?>(null)
     val cloudEnableError: StateFlow<String?> = _cloudEnableError.asStateFlow()
 
-    /** 先检查目录，再决定要不要让用户确认新密码。 */
     fun checkCloud(config: WebDavConfig, webDavPassword: String) {
         _cloudEnableError.value = null
         _cloudProbe.value = CloudProbe.Checking
@@ -367,7 +356,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 用户确认创建目录：逐级建好后再自动检查一次。 */
     fun createCloudDirectory(config: WebDavConfig, webDavPassword: String) {
         _cloudEnableError.value = null
         _cloudProbe.value = CloudProbe.Creating
@@ -443,14 +431,11 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 同步把设置写回本机后，把界面上的状态重新读一遍。 */
     fun reloadSyncedSettings() {
         _themeMode.value = syncedPrefs.themeMode()
         _penalties.value = syncedPrefs.penalties()
         _statsBoardConfig.value = syncedPrefs.statsBoardConfig()
     }
-
-    /* ------------------------------- 导入 / 导出 ------------------------------- */
 
     private val _importState = MutableStateFlow(ImportUiState())
     val importState: StateFlow<ImportUiState> = _importState.asStateFlow()
@@ -478,7 +463,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         _message.value = null
     }
 
-    /** 只记下文件，不解析；等用户选好来源再点「解析」。 */
     fun pickImportFile(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             val name = displayName(uri) ?: "导入文件"
@@ -497,7 +481,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 从「数据 → 恢复完整备份」直接进入备份恢复模式。 */
     fun startBackupRestore() {
         _importState.value = ImportUiState(source = ImportSource.FEN_JSON)
     }
@@ -538,7 +521,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 从预览/映射/结果回到第一步，保留已选文件和来源。 */
     fun backToSetup() {
         val state = _importState.value
         _importState.value = state.copy(
@@ -552,17 +534,12 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /** 把导入模板写成文件并拉起系统分享。返回是否成功拉起。 */
     fun shareTemplate(context: android.content.Context): Boolean {
         val ok = CsvShare.share(context, FenTemplate.fileName(), FenTemplate.content())
         _message.value = if (ok) null else "没有可以分享的应用"
         return ok
     }
 
-    /**
-     * 按条件筛明细，写成 CSV 并拉起系统分享。
-     * 没有符合条件的记录时不分享，返回 false。
-     */
     fun shareCsv(context: android.content.Context, filter: ExportFilter): Boolean {
         val snap = snapshot.value
         val matched = snap.transactions.filterForExport(filter)
@@ -590,7 +567,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         _importState.value = _importState.value.copy(transferPolicy = policy)
     }
 
-    /** 概览 ↔ 分类映射 两步之间切换（返回键也走这里） */
     fun setMappingView(show: Boolean) {
         _importState.value = _importState.value.copy(mapping = show)
     }
@@ -604,7 +580,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         _importState.value = state.copy(session = session.copy(mappings = mappings))
     }
 
-    /** 把还能建同名分类的「未分类」一次性改成新建。导入前仍可以逐条再改。 */
     fun createUncategorizedCategories() {
         val state = _importState.value
         val session = state.session ?: return
@@ -762,6 +737,5 @@ data class ImportUiState(
     val outcome: ImportOutcome? = null,
     val restored: Int? = null,
     val undone: Boolean = false,
-    /** true = 正在看分类映射列表；false = 概览 */
     val mapping: Boolean = false,
 )

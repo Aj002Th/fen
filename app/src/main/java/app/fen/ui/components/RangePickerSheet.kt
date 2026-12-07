@@ -37,12 +37,6 @@ import app.fen.ui.theme.FenSpacing
 import java.time.LocalDate
 import java.time.YearMonth
 
-/**
- * 统计范围选择：开始/结束两个字段 + 区间日历。
- *
- * 点哪个字段就改哪个日期，状态始终可见；选完开始会自动切到结束，
- * 但日历停在原地，方便就近选终点。月份导航见 [CalendarNavigator]。
- */
 @Composable
 fun StatsRangePickerSheet(
     initialStart: LocalDate,
@@ -68,11 +62,9 @@ fun StatsRangePickerSheet(
 
     fun applyDate(date: LocalDate) {
         if (editingEnd) {
-            // 结束不能早于开始；更早的日期在日历上也不可选
             if (date < start) return
             end = date
         } else {
-            // 开始晚于结束时，结束跟着后移，保持区间合法
             start = date
             if (end < start) end = start
             editingEnd = true
@@ -257,7 +249,6 @@ private fun RangeCalendarGrid(
     val today = LocalDate.now()
     val activeText = Fen.colors.onInk
 
-    // 固定 6 行：不同月份 5/6 行会让底部弹层高度变化，整块内容上下跳。
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         repeat(6) { row ->
             Row(Modifier.fillMaxWidth().height(40.dp)) {

@@ -68,11 +68,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * 仅 debug 构建生效，用于注入验收数据：
-     * adb shell am start -a android.intent.action.VIEW -d "fen://debug/seed?count=400"
-     * adb shell am start -a android.intent.action.VIEW -d "fen://debug/clear"
-     */
     private fun handleDebugIntent(intent: Intent?) {
         if (!BuildConfig.DEBUG) return
         val uri = intent?.data ?: return

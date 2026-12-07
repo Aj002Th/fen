@@ -18,10 +18,6 @@ val SUPPORTED_PROTOCOL_VERSIONS = listOf(
     LEGACY_PROTOCOL_VERSION_06,
 )
 
-/**
- * modern 请求即使版本不受支持也要走 modern 分支，才能返回 -32022；
- * 因此只要带 _meta.protocolVersion 就判为 modern。
- */
 fun detectEra(call: RpcCall, headers: RequestHeaders): ProtocolEra? {
     if (call.method == "initialize") return ProtocolEra.LEGACY_2025_11_25
     if (parseModernMeta(call.params) != null) return ProtocolEra.MODERN_2026_07_28

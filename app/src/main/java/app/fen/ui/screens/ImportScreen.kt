@@ -275,8 +275,6 @@ fun ImportScreen(
     }
 }
 
-/* ------------------------------- 第一步：选文件与来源 ------------------------------- */
-
 @Composable
 private fun SetupContent(
     state: ImportUiState,
@@ -473,7 +471,6 @@ private fun sourceText(source: ImportSource): String = when {
     else -> source.label
 }
 
-/** 平铺的导入来源选择：点一下直接生效，不再做二级菜单。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ImportSourceSheet(
@@ -562,8 +559,6 @@ private fun sourceTint(source: ImportSource): Color = when (source) {
     ImportSource.GENERIC -> FenAccent.gray
     ImportSource.FEN_JSON -> FenAccent.purple
 }
-
-/* ------------------------------- 解析结果 ------------------------------- */
 
 @Composable
 private fun Busy(text: String, subtitle: String) {
@@ -1100,7 +1095,6 @@ private fun InfoRow(label: String, value: String) {
         Text(value, style = MaterialTheme.typography.bodyMedium, color = Fen.colors.ink)
     }
 }
-
 
 @Composable
 private fun targetLabel(target: MappingTarget, categories: List<Category>): String = when (target.kind) {

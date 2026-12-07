@@ -12,7 +12,6 @@ import androidx.core.content.ContextCompat
 import app.fen.autobook.overlay.BookkeepingOverlayService
 import app.fen.data.AppPrefs
 
-/** 自动弹窗的开关、权限检查与系统设置入口。 */
 object AutoPopupSettings {
 
     fun isEnabled(context: Context): Boolean = AppPrefs(context).autoPopupEnabled
@@ -63,10 +62,6 @@ object AutoPopupSettings {
         }
     }
 
-    /**
-     * 由无障碍服务调用：开关和悬浮窗权限都满足时才启动浮层。
-     * 开发预览可以传 force = true 跳过开关，但仍要求悬浮窗权限。
-     */
     fun startOverlay(
         context: Context,
         sourceLabel: String,

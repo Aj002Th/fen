@@ -1,6 +1,5 @@
 package app.fen.autobook.trigger
 
-/** iCost 识别页面的核心规则：按来源匹配支付结果页和账单详情页，而不是只找“支付成功”。 */
 object PaymentPageRules {
 
     const val WECHAT = "com.tencent.mm"
@@ -48,7 +47,6 @@ object PaymentPageRules {
     fun isSupported(packageName: String): Boolean =
         packageName in supportedPackages || packageName.startsWith(DOUYIN_PREFIX)
 
-    /** iCost：支付宝/美团系/抖音 300ms，其余支持来源 120ms。 */
     fun delayFor(packageName: String): Long = when {
         packageName == ALIPAY -> 300L
         packageName in meituanPackages -> 300L
@@ -62,7 +60,6 @@ object PaymentPageRules {
         return all.firstOrNull { it.appliesTo(page.packageName) && it.matches(page) }
     }
 
-    /** 明确排除账单列表、首页、入口页，避免“翻账单”时误弹。 */
     fun isListOrEntryPage(page: PageContext): Boolean {
         val pkg = page.packageName
         return when {
@@ -147,7 +144,6 @@ object PaymentPageRules {
     )
 
     private val all: List<PageRule> = listOf(
-        // ---------------- 微信 ----------------
         rule("wechat_lqt", "微信支付", setOf(WECHAT)) { page ->
             page.windowClass.orEmpty() in wechatLqtClasses
         },
@@ -191,7 +187,6 @@ object PaymentPageRules {
                     !page.containsAny("状态", "单号", "浮窗", "查看账单详情", "订单支付成功通知"))
         },
 
-        // ---------------- 支付宝 / 招商银行 ----------------
         rule("alipay_transfer", "支付宝", setOf(ALIPAY)) { page ->
             page.contains("转账成功")
         },
@@ -225,7 +220,6 @@ object PaymentPageRules {
                     page.contains("还款金额") && page.contains("银行处理中"))
         },
 
-        // ---------------- 云闪付 ----------------
         rule("unionpay_bill", "云闪付", setOf(UNIONPAY)) { page ->
             page.containsAny("订单详情", "交易详情", "账单详情", "云闪付交易详情", "银联交易详情") ||
                 (page.containsAll("当前状态", "金额", "时间")) ||
@@ -240,7 +234,6 @@ object PaymentPageRules {
                 (page.containsAll("订单信息", "付款方式", "¥"))
         },
 
-        // ---------------- 京东 ----------------
         rule("jd_bill", "京东", setOf(JD, JD_FINANCE, JD_WAIMAI)) { page ->
             page.contains("账单详情") ||
                 (page.contains("服务详情") && page.contains("交易成功") &&
@@ -254,7 +247,6 @@ object PaymentPageRules {
                     page.containsAny("付款成功", "支付成功", "下单成功"))
         },
 
-        // ---------------- 美团系 ----------------
         rule("meituan_bill", "美团", meituanPackages) { page ->
             if (page.size < 3 || page.last() == "美团钱包" || page.contains("钱包小秘书")) {
                 return@rule false
@@ -268,12 +260,10 @@ object PaymentPageRules {
                 page.exact("还款成功")
         },
 
-        // ---------------- 拼多多 ----------------
         rule("pdd_bill", "拼多多", setOf(PDD)) { page ->
             page.exactAny("账单详情", "充值成功", "提现发起成功")
         },
 
-        // ---------------- 淘宝 / 天猫 ----------------
         rule("taobao_payment_end", "淘宝", setOf(TAOBAO, TMALL)) { page ->
             (page.exact("支付成功") && page.exactAny("查看订单", "返回首页")) ||
                 page.exactAny("正在校验", "人脸检测中", "请输入支付密码") ||
@@ -289,7 +279,6 @@ object PaymentPageRules {
                 page.exactAny("确认交易", "确认付款")
         },
 
-        // ---------------- 抖音 ----------------
         rule("douyin_bill", "抖音", emptySet()) { page ->
             page.exactAny("消费详情", "赔付详情", "账单详情") ||
                 (page.exact("还款详情") && page.exact("抖音月付")) ||
@@ -306,7 +295,6 @@ object PaymentPageRules {
                 page.exactAny("完成", "返回商户", "返回")
         },
 
-        // ---------------- 数字人民币 ----------------
         rule("dcep_bill", "数字人民币", setOf(DCEP)) { page ->
             page.exact("交易详情")
         },

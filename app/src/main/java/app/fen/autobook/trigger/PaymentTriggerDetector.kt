@@ -6,10 +6,6 @@ data class PaymentTriggerDecision(
     val pageKey: String,
 )
 
-/**
- * 页面命中后的去重。iCost 只防 2 秒内的同事件/同页面重复，不做分钟级冷却；
- * 这样重新打开同一张账单仍然会再次弹。
- */
 class PaymentTriggerDetector(
     private val eventCooldownMs: Long = 2_000L,
     private val pageCooldownMs: Long = 2_000L,

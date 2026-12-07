@@ -46,16 +46,6 @@ import java.time.YearMonth
 private const val MIN_YEAR = 1900
 private const val GRID_COLUMNS = 4
 
-/**
- * 统一的日历导航：日 → 月网格 → 年列表，逐层进入。
- *
- * 全组件没有任何箭头，层级只靠点标题切换：
- * - 日：标题「2026年11月 ⌄」，点开 12 个月网格
- * - 月：标题「2026年 ⌄」，点开到年列表
- * - 年：可滑动的年列表，直接滑到任意年份，点选后回到月网格
- *
- * [month] 一变化（选月、快捷项等）就回到日视图。
- */
 @Composable
 fun CalendarNavigator(
     month: YearMonth,

@@ -31,10 +31,6 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 import app.fen.util.fenConfirmHaptic
 
-/**
- * Fen 风格的确认框：白卡片、28dp 圆角、顶部彩色图标、整宽主按钮，取消在下方。
- * 删除/清空这类不可逆操作传 destructive = true，主按钮变为 expense 色。
- */
 @Composable
 fun FenConfirmDialog(
     icon: ImageVector,
@@ -76,7 +72,6 @@ fun FenConfirmDialog(
     )
 }
 
-/** 只有一条「知道了」的信息弹窗，和确认框同一套视觉。 */
 @Composable
 fun FenInfoDialog(
     icon: ImageVector,
@@ -105,10 +100,6 @@ fun FenInfoDialog(
     )
 }
 
-/**
- * 通用 Fen 弹窗骨架。简单确认/信息优先用 [FenConfirmDialog] / [FenInfoDialog]；
- * 需要列表、输入等自定义内容时用这个，避免再引入 Material AlertDialog。
- */
 @Composable
 fun FenDialog(
     onDismiss: () -> Unit,

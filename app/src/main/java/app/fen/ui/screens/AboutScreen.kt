@@ -56,7 +56,6 @@ import app.fen.ui.icons.FenIcons
 private const val GITHUB_URL = "https://github.com/Aj002Th/fen"
 internal const val DEV_UNLOCK_TAPS = 10
 
-/** 连点图标第 10 次解锁开发选项。 */
 internal fun shouldUnlockDev(taps: Int): Boolean = taps >= DEV_UNLOCK_TAPS
 
 @Composable
@@ -235,6 +234,5 @@ private fun openGithub(context: Context) {
     try {
         context.startActivity(intent)
     } catch (_: Exception) {
-        // 没有浏览器时静默失败
     }
 }

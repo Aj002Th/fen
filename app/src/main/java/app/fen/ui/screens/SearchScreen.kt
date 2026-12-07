@@ -124,7 +124,6 @@ fun SearchScreen(
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    // 关键字清空时回到初始状态（类型/时间/金额/排序全部复位）
     LaunchedEffect(query) {
         if (query.isBlank()) {
             typeFilter = TypeFilter.ALL
@@ -134,7 +133,6 @@ fun SearchScreen(
         }
     }
 
-    // 离开搜索页时把最后一次输入记入历史
     DisposableEffect(Unit) {
         onDispose {
             if (latestQuery.isNotBlank()) onSaveHistory(latestQuery)
@@ -576,9 +574,6 @@ private fun SuggestionSection(
         )
     }
 }
-
-
-
 
 @Composable
 private fun FilterChip(

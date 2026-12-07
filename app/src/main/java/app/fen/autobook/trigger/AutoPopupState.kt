@@ -1,12 +1,5 @@
 package app.fen.autobook.trigger
 
-/**
- * 对齐 iCost 的页面状态抑制（f10715n1 + g4/u3），并补上 Fen 没有字段解析带来的一个差异：
- *
- * iCost 在真实支付后会把后续账单页识别成同一笔/重复账单，不再弹。Fen 不解析金额和商户，
- * 所以保存后额外用“同一来源 + 同一金额”抑制一小段时间，覆盖“支付成功页 → 账单详情页”
- * 这种页面切换；历史账单页本身仍靠页面指纹抑制。
- */
 object AutoPopupState {
 
     private const val SAME_WINDOW_GRACE_MS = 10_000L
@@ -95,7 +88,6 @@ object AutoPopupState {
         return null
     }
 
-    /** 测试和调试用。 */
     fun reset() {
         shownPackage = null
         shownWindowId = -1

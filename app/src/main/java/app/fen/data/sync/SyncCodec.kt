@@ -3,12 +3,6 @@ package app.fen.data.sync
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * 解密后载荷的 JSON 编解码。
- *
- * 与手动备份（FenBackup）不同：这里是同步协议的一部分，
- * 需要保留每条记录的修改时间与设备，以及墓碑。
- */
 object SyncCodec {
 
     const val CURRENT_SCHEMA = 1
@@ -89,7 +83,6 @@ object SyncCodec {
         return root.toString()
     }
 
-    /** 不是同步载荷，或版本比本机认识的新时抛 IllegalArgumentException。 */
     fun decode(text: String): SyncPayload {
         val clean = text.removePrefix("\uFEFF").trim()
         require(clean.startsWith("{")) { "不是同步载荷" }

@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 
-/** 统一底部弹层：28dp 顶部圆角、surface 底、淡色拖柄。内容自己管内边距。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FenSheet(

@@ -57,8 +57,6 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/* --------------------------------- 容器 --------------------------------- */
-
 @Composable
 fun StatsCard(
     title: String,
@@ -135,8 +133,6 @@ private fun ChartEmpty(text: String = "暂无记录") {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = Fen.colors.inkSoft)
     }
 }
-
-/* -------------------------------- 双色柱状图 ------------------------------- */
 
 @Composable
 fun DualBarChart(
@@ -240,8 +236,6 @@ private fun labelIndices(count: Int): List<Int> = when {
 
 private fun sharePercent(share: Double): String =
     if (share > 0 && share < 0.01) "<1%" else "${(share * 100).roundToInt()}%"
-
-/* ------------------------------- 累计结余折线 ------------------------------ */
 
 @Composable
 fun CumulativeChart(
@@ -359,8 +353,6 @@ fun CumulativeChart(
         }
     }
 }
-
-/* -------------------------------- 环形图 -------------------------------- */
 
 data class DonutEntry(
     val key: String,
@@ -524,8 +516,6 @@ fun DonutLegend(
     }
 }
 
-/* -------------------------------- 星期分布 ------------------------------- */
-
 @Composable
 fun WeekdayBars(values: List<Long>, counts: List<Int>) {
     val maxValue = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
@@ -574,8 +564,6 @@ fun WeekdayBars(values: List<Long>, counts: List<Int>) {
     }
 }
 
-/* -------------------------------- 汇总表 -------------------------------- */
-
 @Composable
 fun SummaryTable(rows: List<SummaryRow>, unit: BucketUnit) {
     if (rows.isEmpty()) {
@@ -585,7 +573,6 @@ fun SummaryTable(rows: List<SummaryRow>, unit: BucketUnit) {
     var expanded by remember(rows) { mutableStateOf(false) }
     val body = rows.dropLast(2)
     val footer = rows.takeLast(2)
-    // 超过 12 行才折叠；月视图常见 16+ 行，也会正常折叠。
     val collapsedLimit = 12
     val shownBody = if (expanded || body.size <= collapsedLimit) body else body.take(collapsedLimit)
 

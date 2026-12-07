@@ -89,7 +89,6 @@ class SummariesTest {
 
     @Test
     fun monthGroupingUsesLocalZone() {
-        // 2026-01-31 16:30 UTC = 2026-02-01 00:30 Asia/Shanghai
         val instant = java.time.Instant.parse("2026-01-31T16:30:00Z").toEpochMilli()
         val txs = listOf(tx("1", 1_000, occurredAt = instant))
         val (from, to) = range(2026, 2)

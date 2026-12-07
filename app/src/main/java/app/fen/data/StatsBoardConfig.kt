@@ -36,7 +36,6 @@ data class StatsBoardConfig(
         get() = order.filter { it !in hidden }
 }
 
-/** 过滤未知 key、去重、补齐新增看板，保证配置永远可用。 */
 fun sanitizeStatsOrder(raw: List<String>): List<StatsSection> {
     val seen = linkedSetOf<StatsSection>()
     raw.forEach { key -> StatsSection.fromKey(key)?.let { seen.add(it) } }

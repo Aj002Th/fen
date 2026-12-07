@@ -7,15 +7,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import java.util.Locale
 
-/**
- * 日期文本 → 本地时区的毫秒。
- *
- * 兼容：
- * - iCost 导出：`2024/01/01 00:06`
- * - iCost 模板：`2011年01月11日 12:00:00`
- * - 通用：`2024-01-01 00:06`、`2024-01-01T00:06:00`、只有日期
- * - Excel 日期序列号（数字单元格）
- */
 fun parseDateTimeToMillis(raw: String, zone: ZoneId = ZoneId.systemDefault()): Long? {
     var text = raw.trim()
     if (text.isEmpty()) return null
@@ -27,7 +18,6 @@ fun parseDateTimeToMillis(raw: String, zone: ZoneId = ZoneId.systemDefault()): L
         .replace(Regex("\\s+"), " ")
         .trim()
 
-    // Excel 序列号：1900 日期系统（1899-12-30 起算）
     val numeric = text.toDoubleOrNull()
     if (numeric != null && numeric > 20_000 && numeric < 80_000) {
         val days = numeric.toLong()
