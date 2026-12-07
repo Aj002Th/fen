@@ -55,6 +55,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -80,8 +83,10 @@ import app.fen.util.parseAmountToMinor
 import app.fen.util.toAmountInput
 import app.fen.util.toLocalDateTime
 import app.fen.ui.icons.FenIcons
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -115,19 +120,22 @@ fun AddTransactionScreen(
     val initialCategory = remember(snapshot.categories, initial, draft) {
         baseCategoryId?.let { id -> snapshot.categories.firstOrNull { it.id == id } }
     }
-    var type by remember(initial, draft) { mutableStateOf(baseType) }
-    var amountText by remember(initial, draft) {
+    var type by rememberSaveable(initial, draft) { mutableStateOf(baseType) }
+    var amountText by rememberSaveable(initial, draft) {
         mutableStateOf(if (baseAmount > 0) baseAmount.toAmountInput() else "")
     }
-    var amountTouched by remember(initial, draft) { mutableStateOf(false) }
-    var note by remember(initial, draft) { mutableStateOf(baseNote) }
-    var dateTime by remember(initial, draft) {
-        mutableStateOf(baseTime?.toLocalDateTime() ?: LocalDateTime.now())
+    var amountTouched by rememberSaveable(initial, draft) { mutableStateOf(false) }
+    var note by rememberSaveable(initial, draft) { mutableStateOf(baseNote) }
+    var dateTimeMillis by rememberSaveable(initial, draft) {
+        mutableLongStateOf(baseTime ?: System.currentTimeMillis())
     }
-    var categoryId by remember(initial, draft) { mutableStateOf(initialCategory?.id) }
-    var showPicker by remember { mutableStateOf(false) }
+    val dateTime = remember(dateTimeMillis) {
+        Instant.ofEpochMilli(dateTimeMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    }
+    var categoryId by rememberSaveable(initial, draft) { mutableStateOf(initialCategory?.id) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     var noteFocused by remember { mutableStateOf(false) }
-    var hint by remember { mutableStateOf<String?>(null) }
+    var hint by rememberSaveable { mutableStateOf<String?>(null) }
 
     val accent = if (type == TxType.EXPENSE) Fen.colors.expense else Fen.colors.income
     val categories = remember(snapshot.categories, type) {
@@ -499,7 +507,10 @@ fun AddTransactionScreen(
             initial = dateTime,
             onDismiss = { showPicker = false },
             onConfirm = { picked ->
-                dateTime = picked
+                dateTimeMillis = picked
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
                 showPicker = false
             },
         )

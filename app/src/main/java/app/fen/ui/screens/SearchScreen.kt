@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,13 +110,16 @@ fun SearchScreen(
     onEdit: (Tx) -> Unit,
     onDelete: (Tx) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    var typeFilter by remember { mutableStateOf(TypeFilter.ALL) }
-    var timeFilter by remember { mutableStateOf(TimeFilter.ALL) }
-    var amountFilter by remember { mutableStateOf(AmountFilter.ANY) }
-    var sortFilter by remember { mutableStateOf(SortFilter.TIME) }
-    var openFilter by remember { mutableStateOf<FilterKind?>(null) }
-    var pendingDelete by remember { mutableStateOf<Tx?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var typeFilter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
+    var timeFilter by rememberSaveable { mutableStateOf(TimeFilter.ALL) }
+    var amountFilter by rememberSaveable { mutableStateOf(AmountFilter.ANY) }
+    var sortFilter by rememberSaveable { mutableStateOf(SortFilter.TIME) }
+    var openFilter by rememberSaveable { mutableStateOf<FilterKind?>(null) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val pendingDelete = remember(snapshot.transactions, pendingDeleteId) {
+        pendingDeleteId?.let { id -> snapshot.transactions.firstOrNull { it.id == id } }
+    }
 
     val categories = remember(snapshot.categories) { snapshot.categories.associateBy { it.id } }
     val focusRequester = remember { FocusRequester() }
@@ -407,7 +411,7 @@ fun SearchScreen(
                             keyboard?.hide()
                             onEdit(tx)
                         },
-                        onLongClick = { pendingDelete = tx },
+                        onLongClick = { pendingDeleteId = tx.id },
                     )
                 }
             }
@@ -443,7 +447,7 @@ fun SearchScreen(
                                         type = tx.type,
                                         amount = tx.amount,
                                         onClick = { onEdit(tx) },
-                                        onLongClick = { pendingDelete = tx },
+                                        onLongClick = { pendingDeleteId = tx.id },
                                     )
                                     if (index != items.lastIndex) RowDivider(startInset = 70.dp)
                                 }
@@ -466,9 +470,9 @@ fun SearchScreen(
             destructive = true,
             onConfirm = {
                 onDelete(tx)
-                pendingDelete = null
+                pendingDeleteId = null
             },
-            onDismiss = { pendingDelete = null },
+            onDismiss = { pendingDeleteId = null },
         )
     }
 }
