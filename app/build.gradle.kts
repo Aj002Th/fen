@@ -193,6 +193,10 @@ android {
             }
         }
     }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 tasks.matching { it.name == "preBuild" }.configureEach {
@@ -218,6 +222,7 @@ dependencies {
     implementation(libs.ktor.server.cio)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.json)

@@ -955,6 +955,14 @@ class FenDb(
             db.delete("import_batch", null, null)
             categories.forEach { db.insertOrThrow("category", null, it.toValues(now)) }
             txs.forEach { db.insertOrThrow("tx", null, it.toValues(now)) }
+            // 备份可能缺某个类型的分类；至少补一个「未分类」，保证恢复后还能继续记账。
+            for (type in TxType.entries) {
+                val hasCategory = db.rawQuery(
+                    "SELECT 1 FROM category WHERE type = ? LIMIT 1",
+                    arrayOf(type.name),
+                ).use { it.moveToFirst() }
+                if (!hasCategory) ensureUncategorized(db, type, now)
+            }
             // 备份里如果还有 category_id = NULL 的流水，也归到真实的「未分类」
             for (type in TxType.entries) {
                 val hasNull = db.rawQuery(
