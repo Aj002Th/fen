@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import app.fen.BuildConfig
 import app.fen.autobook.classify.Classifier
 import app.fen.autobook.model.ParsedBill
 import app.fen.autobook.ocr.OcrEngine
@@ -46,21 +47,25 @@ class ImageImportController(
     fun submit(uri: Uri) {
         job?.cancel()
         job = scope.launch {
-            android.util.Log.d("SmartImport", "submit uri=$uri")
+            if (BuildConfig.DEBUG) android.util.Log.d("SmartImport", "submit uri=$uri")
             _state.value = ImageImportState.Loading()
             try {
                 val bill = withTimeout(OCR_TIMEOUT_MS) { recognize(uri) }
                     ?: error("无法读取图片")
-                android.util.Log.d(
-                    "SmartImport",
-                    "recognized amount=${bill.amountMinor} merchant=${bill.merchant} " +
-                        "category=${bill.categoryId}",
-                )
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.d(
+                        "SmartImport",
+                        "recognized amount=${bill.amountMinor} merchant=${bill.merchant} " +
+                            "category=${bill.categoryId}",
+                    )
+                }
                 _state.value = ImageImportState.Ready(bill)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                android.util.Log.w("SmartImport", "recognize failed", error)
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.w("SmartImport", "recognize failed", error)
+                }
                 _state.value = ImageImportState.Error("识别失败，请重试")
             }
         }
@@ -71,7 +76,9 @@ class ImageImportController(
         job?.cancel()
         job = scope.launch {
             val limited = uris.take(MAX_BATCH)
-            android.util.Log.d("SmartImport", "submitAll count=${limited.size}")
+            if (BuildConfig.DEBUG) {
+                android.util.Log.d("SmartImport", "submitAll count=${limited.size}")
+            }
             _state.value = ImageImportState.Loading(0, limited.size)
             val items = mutableListOf<BatchItem>()
             for ((index, uri) in limited.withIndex()) {

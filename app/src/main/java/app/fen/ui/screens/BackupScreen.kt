@@ -69,6 +69,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+private const val MIN_SYNC_PASSWORD_LENGTH = 8
 
 @Composable
 fun BackupScreen(
@@ -291,9 +292,9 @@ private fun CloudConfigSheet(
 ) {
     var endpoint by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var syncPassword by rememberSaveable { mutableStateOf("") }
-    var syncPasswordConfirm by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var syncPassword by remember { mutableStateOf("") }
+    var syncPasswordConfirm by remember { mutableStateOf("") }
     var allowInsecure by rememberSaveable { mutableStateOf(false) }
     var showWebDavPassword by rememberSaveable { mutableStateOf(false) }
     var showSyncPassword by rememberSaveable { mutableStateOf(false) }
@@ -439,7 +440,18 @@ private fun CloudConfigSheet(
                         value = syncPassword,
                         onValueChange = { syncPassword = it },
                         label = { Text(if (probe.hasRemote) "原同步密码" else "同步密码") },
-                        supportingText = { Text("换手机时要用它打开云端账本，丢了打不开") },
+                        isError = !probe.hasRemote &&
+                            syncPassword.isNotEmpty() &&
+                            syncPassword.length < MIN_SYNC_PASSWORD_LENGTH,
+                        supportingText = {
+                            Text(
+                                if (probe.hasRemote) {
+                                    "换手机时要用它打开云端账本，丢了打不开"
+                                } else {
+                                    "至少 $MIN_SYNC_PASSWORD_LENGTH 位；换手机时要用它打开云端账本，丢了打不开"
+                                }
+                            )
+                        },
                         singleLine = true,
                         visualTransformation = if (showSyncPassword) {
                             VisualTransformation.None
@@ -506,7 +518,7 @@ private fun CloudConfigSheet(
                     text = if (connecting) "正在连接…" else "开启并上传",
                     onClick = { onEnable(config, password, syncPassword) },
                     enabled = !connecting &&
-                        syncPassword.isNotEmpty() &&
+                        syncPassword.length >= MIN_SYNC_PASSWORD_LENGTH &&
                         syncPassword == syncPasswordConfirm,
                     modifier = Modifier.fillMaxWidth(),
                 )

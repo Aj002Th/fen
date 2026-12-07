@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <!-- 账本 fen.db 继续参与系统备份，换机行为不变。 -->
+        <exclude domain="sharedpref" path="fen_sync_secrets.xml" />
+        <exclude domain="sharedpref" path="fen_sync.xml" />
+        <exclude domain="sharedpref" path="fen_sync_settings.xml" />
+        <exclude domain="file" path="fen_sync_base.json" />
         <exclude domain="sharedpref" path="fen_mcp.xml" />
         <exclude domain="database" path="mcp_audit.db" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="sharedpref" path="fen_sync_secrets.xml" />
+        <exclude domain="sharedpref" path="fen_sync.xml" />
+        <exclude domain="sharedpref" path="fen_sync_settings.xml" />
+        <exclude domain="file" path="fen_sync_base.json" />
         <exclude domain="sharedpref" path="fen_mcp.xml" />
         <exclude domain="database" path="mcp_audit.db" />
     </device-transfer>
