@@ -1,5 +1,6 @@
 package app.fen.data.sync
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -19,7 +20,7 @@ class SyncCryptoTest {
         val file = SyncCrypto.encrypt(
             payload,
             key,
-            SyncMetaInput(1, 9, "dev", "Pixel", "1.0", salt, 1000),
+            SyncMetaInput(1, 9, "dev", "Pixel", "1.0", salt, 1000, generation = 7),
         )
         return file to key
     }
@@ -31,6 +32,17 @@ class SyncCryptoTest {
         assertEquals(payload, back.payload)
         assertEquals("dev", back.meta.deviceId)
         assertEquals(1000, back.meta.iterations)
+        assertEquals(7, back.meta.generation)
+        assertEquals(2, back.meta.format)
+    }
+
+    @Test
+    fun tamperedHeaderFailsAuthentication() {
+        val (file, key) = encrypted("pw")
+        val tampered = JSONObject(file).put("updatedAt", 999L).toString()
+        assertThrows(GeneralSecurityException::class.java) {
+            SyncCrypto.decrypt(tampered, key)
+        }
     }
 
     @Test

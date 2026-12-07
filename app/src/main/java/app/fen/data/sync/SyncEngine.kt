@@ -22,6 +22,9 @@ interface SyncRepository {
     fun replace(payload: SyncPayload)
 
     fun stampLegacy(now: Long)
+
+    /** 成功同步后清理过期的墓碑和 MCP 历史，避免本地/Sync 文件无限增长。 */
+    fun prune(now: Long)
 }
 
 data class BlockedDeletion(
@@ -88,6 +91,9 @@ class SyncEngine(
 
     /** 本轮开始时的写入次数。 */
     private var cycleMark = 0L
+
+    /** 本轮实际写入云端时使用的代际号；只在上传成功后推进本机记录。 */
+    private var uploadGeneration = 0
 
     /** 本轮开始时是否要求强制确认；只有这一轮用上了才在成功时清掉标记。 */
     private var cycleShrink = false
@@ -257,6 +263,7 @@ class SyncEngine(
         _state.value = _state.value.copy(syncing = true, error = null)
         cycleMark = localChanges.get()
         cycleShrink = local.requireShrinkCheck
+        uploadGeneration = 0
         var result = _state.value
         var transient = false
         try {
@@ -314,7 +321,7 @@ class SyncEngine(
             if (!local.dirty) return current(lastMessage = "已是最新")
             // 基准坏了就不能用它判断「少得可疑」，退回完整流程。
             val base = local.base() ?: return fullCycle(store, key, salt, now)
-            val payload = repo.snapshot()
+            val payload = uploadSnapshot()
             val finding = SyncMerge.shrink(payload, base, local.requireShrinkCheck)
             if (finding.blocked) return blocked(finding)
             return when (val uploaded = store.upload(encrypt(payload, key, salt, now), stat.etag)) {
@@ -333,7 +340,7 @@ class SyncEngine(
         salt: ByteArray,
         now: Long,
     ): CloudSyncState {
-        val payload = repo.snapshot()
+        val payload = uploadSnapshot()
         if (payload.isEmpty() && !local.hasCompletedSync) {
             return current(lastMessage = "云端还没有账")
         }
@@ -357,7 +364,7 @@ class SyncEngine(
         repeat(MAX_ATTEMPTS) {
             val stat = store.stat()
             if (!stat.exists) {
-                val payload = repo.snapshot()
+                val payload = uploadSnapshot()
                 return when (val uploaded = store.upload(encrypt(payload, key, salt, now), null, createOnly = true)) {
                     is UploadResult.Success -> success(payload, uploaded.etag)
                     UploadResult.Conflict -> current(error = "云端一直在变，稍后再试")
@@ -369,9 +376,21 @@ class SyncEngine(
             if (!meta.salt.contentEquals(salt)) {
                 return current(error = "另一台手机先初始化了云端，请关闭同步后重新开启")
             }
+            if (local.hasCompletedSync &&
+                meta.deviceId == local.deviceId &&
+                meta.generation < local.lastGeneration
+            ) {
+                return current(error = "云端文件比本机旧，可能被回滚；请确认后再同步")
+            }
             val remote = SyncCrypto.decrypt(remoteText, key).payload
             val localPayload = repo.snapshot()
-            val outcome = SyncMerge.merge(localPayload, remote, now, local.requireShrinkCheck)
+            val outcome = SyncMerge.merge(
+                localPayload,
+                remote,
+                now,
+                local.requireShrinkCheck,
+                tombstoneCutoff = now - SyncMerge.TOMBSTONE_RETENTION_MS,
+            )
             if (outcome.shrink.blocked) return blocked(outcome.shrink)
 
             val applied = repo.apply(outcome.payload)
@@ -396,14 +415,19 @@ class SyncEngine(
     ): CloudSyncState {
         repeat(MAX_ATTEMPTS) {
             val stat = store.stat()
-            val payload = repo.snapshot()
+            val payload = uploadSnapshot()
             when (val uploaded = store.upload(encrypt(payload, key, salt, now), stat.etag)) {
                 is UploadResult.Success ->
                     return success(payload, resolveEtag(store, key, payload, uploaded.etag))
                 UploadResult.Conflict -> {
                     val text = store.download() ?: return@repeat
                     val remote = SyncCrypto.decrypt(text, key).payload
-                    val merged = SyncMerge.merge(repo.snapshot(), remote, now).payload
+                    val merged = SyncMerge.merge(
+                        repo.snapshot(),
+                        remote,
+                        now,
+                        tombstoneCutoff = now - SyncMerge.TOMBSTONE_RETENTION_MS,
+                    ).payload
                     val applied = repo.apply(merged)
                     // 冲突后云端已经变了，必须用新的标记重试。
                     val latest = store.stat()
@@ -425,6 +449,7 @@ class SyncEngine(
         val stat = store.stat()
         val text = store.download() ?: return current(lastMessage = "云端还没有账")
         val remote = SyncCrypto.decrypt(text, key).payload
+        local.lastGeneration = maxOf(local.lastGeneration, SyncCrypto.readMeta(text).generation)
         // 用户选的是「改用云端」：精确替换，不再把本机内容合回去。
         repo.replace(remote)
         return success(remote, stat.etag)
@@ -457,6 +482,10 @@ class SyncEngine(
         retryJob?.cancel()
         retryDelayMs = INITIAL_RETRY_MS
         local.saveBase(uploaded, etag)
+        if (uploadGeneration > 0) {
+            local.lastGeneration = maxOf(local.lastGeneration, uploadGeneration)
+        }
+        runCatching { repo.prune(clock()) }
         if (cycleShrink) local.requireShrinkCheck = false
         local.lastSyncAt = clock()
         // 同步期间用户又记了账：这一笔还没上传，留着脏标记，马上再推一轮。
@@ -477,24 +506,37 @@ class SyncEngine(
         blocked = BlockedDeletion(finding.removedTransactions, finding.removedCategories),
     )
 
+    /** 上传前丢弃过期墓碑，避免同步文件无限增长。 */
+    private fun uploadSnapshot(): SyncPayload {
+        val cutoff = clock() - SyncMerge.TOMBSTONE_RETENTION_MS
+        val payload = repo.snapshot()
+        return payload.copy(
+            tombstones = payload.tombstones.filter { it.deletedAt >= cutoff },
+        )
+    }
+
     private fun encrypt(
         payload: SyncPayload,
         key: ByteArray,
         salt: ByteArray,
         now: Long,
-    ): String = SyncCrypto.encrypt(
-        payload = payload,
-        key = key,
-        meta = SyncMetaInput(
-            schema = SyncCodec.CURRENT_SCHEMA,
-            updatedAt = now,
-            deviceId = local.deviceId,
-            deviceName = local.deviceName,
-            appVersion = appVersion,
-            salt = salt,
-            iterations = local.iterations,
-        ),
-    )
+    ): String {
+        uploadGeneration = local.lastGeneration + 1
+        return SyncCrypto.encrypt(
+            payload = payload,
+            key = key,
+            meta = SyncMetaInput(
+                schema = SyncCodec.CURRENT_SCHEMA,
+                updatedAt = now,
+                deviceId = local.deviceId,
+                deviceName = local.deviceName,
+                appVersion = appVersion,
+                salt = salt,
+                iterations = local.iterations,
+                generation = uploadGeneration,
+            ),
+        )
+    }
 
     private fun current(
         enabled: Boolean = local.enabled,

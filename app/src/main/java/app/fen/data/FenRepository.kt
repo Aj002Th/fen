@@ -477,6 +477,10 @@ class FenRepository(
         db.stampLegacyRecords(at)
     }
 
+    fun pruneHistory(now: Long) = synchronized(writeLock) {
+        db.pruneHistory(now)
+    }
+
     private companion object {
         const val UNDO_WINDOW_MS = 24L * 60 * 60 * 1000
         const val ADD_CATEGORIES_TOOL = "add_categories"

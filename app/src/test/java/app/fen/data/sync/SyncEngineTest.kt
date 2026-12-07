@@ -329,6 +329,8 @@ class SyncEngineTest {
         }
 
         override fun stampLegacy(now: Long) = Unit
+
+        override fun prune(now: Long) = Unit
     }
 
     private class FakeState : SyncStateStore {
@@ -342,6 +344,7 @@ class SyncEngineTest {
         override var lastSyncAt = 0L
         override var salt: ByteArray? = null
         override var iterations = 1000
+        override var lastGeneration = 0
         override var requireShrinkCheck = false
         private var basePayload: SyncPayload? = null
 

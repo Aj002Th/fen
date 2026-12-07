@@ -20,6 +20,8 @@ interface SyncStateStore {
     var lastSyncAt: Long
     var salt: ByteArray?
     var iterations: Int
+    /** 本机写入云端文件的单调代际；用来识别同一台设备的云端回滚。 */
+    var lastGeneration: Int
     /** 手动恢复备份后置位：下一次同步要按「含墓碑的缩减」重新确认，防止静默缩小云端。 */
     var requireShrinkCheck: Boolean
     fun base(): SyncPayload?
@@ -82,6 +84,10 @@ class SyncLocalState(context: Context) : SyncStateStore {
     override var iterations: Int
         get() = sp.getInt(KEY_ITERATIONS, SyncCrypto.DEFAULT_ITERATIONS)
         set(value) = sp.edit { putInt(KEY_ITERATIONS, value) }
+
+    override var lastGeneration: Int
+        get() = sp.getInt(KEY_GENERATION, 0)
+        set(value) = sp.edit { putInt(KEY_GENERATION, value) }
 
     override var requireShrinkCheck: Boolean
         get() = sp.getBoolean(KEY_REQUIRE_SHRINK, false)
@@ -146,6 +152,7 @@ class SyncLocalState(context: Context) : SyncStateStore {
         const val KEY_LAST_SYNC_AT = "last_sync_at"
         const val KEY_SALT = "salt"
         const val KEY_ITERATIONS = "iterations"
+        const val KEY_GENERATION = "generation"
         const val KEY_REQUIRE_SHRINK = "require_shrink"
         const val KEY_ENDPOINT = "endpoint"
         const val KEY_USERNAME = "username"

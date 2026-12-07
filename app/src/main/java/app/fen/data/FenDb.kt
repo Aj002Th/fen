@@ -1279,8 +1279,34 @@ class FenDb(
         put("updated_by", stamp.updatedBy)
     }
 
+    /** 成功同步后清理过期历史：墓碑保留 180 天，MCP 批次/幂等记录保留 30 天。 */
+    fun pruneHistory(now: Long) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(
+                "sync_tombstone",
+                "deleted_at < ?",
+                arrayOf((now - TOMBSTONE_KEEP_MS).toString()),
+            )
+            val cutoff = now - MCP_HISTORY_KEEP_MS
+            db.execSQL(
+                "DELETE FROM mcp_batch_item WHERE batch_id IN " +
+                    "(SELECT id FROM mcp_batch WHERE created_at < ?)",
+                arrayOf(cutoff.toString()),
+            )
+            db.delete("mcp_batch", "created_at < ?", arrayOf(cutoff.toString()))
+            db.delete("mcp_idempotency", "created_at < ?", arrayOf(cutoff.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     private companion object {
         const val DB_VERSION = 13
+        const val TOMBSTONE_KEEP_MS = 180L * 24 * 60 * 60 * 1000
+        const val MCP_HISTORY_KEEP_MS = 30L * 24 * 60 * 60 * 1000
     }
 }
 

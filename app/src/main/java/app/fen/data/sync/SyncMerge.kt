@@ -23,6 +23,9 @@ object SyncMerge {
 
     const val MIN_REMOVED = 20
 
+    /** 墓碑保留 180 天；超过后不再参与合并和上传。 */
+    const val TOMBSTONE_RETENTION_MS = 180L * 24 * 60 * 60 * 1000
+
     private const val TOMBSTONE_CONTENT = "\u0000tombstone"
 
     fun merge(
@@ -30,9 +33,14 @@ object SyncMerge {
         remote: SyncPayload,
         now: Long,
         countTombstones: Boolean = false,
+        tombstoneCutoff: Long = 0L,
     ): MergeOutcome {
-        val localTombs = local.tombstones.groupBy { it.entity }
-        val remoteTombs = remote.tombstones.groupBy { it.entity }
+        val localTombs = local.tombstones
+            .filter { tombstoneCutoff <= 0L || it.deletedAt >= tombstoneCutoff }
+            .groupBy { it.entity }
+        val remoteTombs = remote.tombstones
+            .filter { tombstoneCutoff <= 0L || it.deletedAt >= tombstoneCutoff }
+            .groupBy { it.entity }
 
         val (categories, categoryTombs) = resolve(
             localRecords = local.categories,
