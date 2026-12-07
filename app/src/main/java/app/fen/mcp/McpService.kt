@@ -35,14 +35,19 @@ class McpService : Service() {
             notification(),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
+        val mcp = (application as FenApp).mcp
+        if (!mcp.enabled()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         acquireWifiLock()
         acquireWakeLock()
-        (application as FenApp).mcp.startServer()
-        return START_STICKY
+        mcp.startServer()
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        (application as FenApp).mcp.stopServer()
+        (application as FenApp).mcp.stopServer(preserveError = true)
         releaseWifiLock()
         releaseWakeLock()
         super.onDestroy()
@@ -107,7 +112,7 @@ class McpService : Service() {
         val manager = applicationContext.getSystemService(PowerManager::class.java) ?: return
         wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "fen:mcp").apply {
             setReferenceCounted(false)
-            runCatching { acquire() }
+            runCatching { acquire(WAKE_LOCK_TIMEOUT_MS) }
         }
     }
 
@@ -119,6 +124,7 @@ class McpService : Service() {
     companion object {
         private const val CHANNEL_ID = "mcp_server"
         private const val NOTIFICATION_ID = 4201
+        private const val WAKE_LOCK_TIMEOUT_MS = 30L * 60 * 1000
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, McpService::class.java))
