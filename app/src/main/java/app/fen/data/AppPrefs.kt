@@ -13,11 +13,6 @@ class AppPrefs(context: Context) {
         get() = sp.getInt(KEY_THEME_MODE, 0)
         set(value) = sp.edit().putInt(KEY_THEME_MODE, value).apply()
 
-    /** 被用户长按隐藏的「常用」分类 */
-    var hiddenSuggestions: Set<String>
-        get() = sp.getStringSet(KEY_HIDDEN_SUGGESTIONS, emptySet()) ?: emptySet()
-        set(value) = sp.edit().putStringSet(KEY_HIDDEN_SUGGESTIONS, value).apply()
-
     /** 常用分类的降权次数（长按一次 +1，推荐分数按次数扣减） */
     var suggestionPenalties: Map<String, Int>
         get() = run {
@@ -144,7 +139,6 @@ class AppPrefs(context: Context) {
     private companion object {
         const val KEY_AUTO_POPUP = "auto_popup_enabled"
         const val KEY_THEME_MODE = "theme_mode"
-        const val KEY_HIDDEN_SUGGESTIONS = "hidden_suggestions"
         const val KEY_PENALTIES = "suggestion_penalties"
         const val KEY_SEARCH_HISTORY = "search_history"
         const val KEY_STATS_SECTION_ORDER = "stats_section_order"

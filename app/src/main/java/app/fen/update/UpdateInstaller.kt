@@ -3,7 +3,6 @@ package app.fen.update
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
@@ -18,7 +17,6 @@ object UpdateInstaller {
 
     /** 打开系统的「安装未知应用」授权页；系统没有对应页面时返回 false。 */
     fun openUnknownSourcesSettings(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val intent = Intent(
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
             Uri.parse("package:${context.packageName}"),

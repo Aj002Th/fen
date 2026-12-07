@@ -214,7 +214,6 @@ private fun FenContent(
     val month by viewModel.month.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val autoPopupEnabled by viewModel.autoPopupEnabled.collectAsStateWithLifecycle()
-    val hiddenSuggestions by viewModel.hiddenSuggestions.collectAsStateWithLifecycle()
     val penalties by viewModel.suggestionPenalties.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val statsMode by viewModel.statsMode.collectAsStateWithLifecycle()

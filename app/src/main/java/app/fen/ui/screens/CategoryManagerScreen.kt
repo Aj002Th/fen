@@ -527,7 +527,6 @@ private fun CategoryEditorSheet(
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var icon by remember(initial) { mutableStateOf(initial?.icon ?: CategoryIconKeys.first()) }
     var color by remember(initial) { mutableStateOf(initial?.color ?: CategoryColorValues.first()) }
-    var confirmDelete by remember { mutableStateOf(false) }
 
     FenSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = FenSpacing.screenH).padding(bottom = 24.dp)) {
