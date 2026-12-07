@@ -93,6 +93,36 @@ class FenDbMigrationTest {
         }
     }
 
+    @Test
+    fun `pruning removes old tombstones but keeps recent ones`() {
+        val db = FenDb(context, name = databaseName, deviceId = "test-device")
+        try {
+            val now = 10_000_000_000_000L
+            val old = now - 181L * 24 * 60 * 60 * 1000
+            val recent = now - 10L * 24 * 60 * 60 * 1000
+            db.writableDatabase.execSQL(
+                "INSERT INTO sync_tombstone(entity, id, deleted_at, deleted_by) VALUES('TRANSACTION', 'old', ?, 'device')",
+                arrayOf(old),
+            )
+            db.writableDatabase.execSQL(
+                "INSERT INTO sync_tombstone(entity, id, deleted_at, deleted_by) VALUES('TRANSACTION', 'recent', ?, 'device')",
+                arrayOf(recent),
+            )
+            db.pruneHistory(now)
+            val remaining = db.writableDatabase.rawQuery(
+                "SELECT id FROM sync_tombstone",
+                null,
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.getString(0))
+                }
+            }
+            assertEquals(listOf("recent"), remaining)
+        } finally {
+            db.close()
+        }
+    }
+
     private fun createV12Database() {
         context.getDatabasePath(databaseName).parentFile?.mkdirs()
         val db = SQLiteDatabase.openOrCreateDatabase(

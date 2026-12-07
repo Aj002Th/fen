@@ -176,4 +176,21 @@ class SyncMergeTest {
         val keys = SyncMerge.merge(local, remote, now = 1).payload.settings.map { it.key }.toSet()
         assertEquals(setOf("hiddenSuggestion:c1", "hiddenSuggestion:c2"), keys)
     }
+
+    @Test
+    fun dropsTombstonesOlderThanCutoff() {
+        val local = SyncPayload(
+            tombstones = listOf(
+                SyncTombstone(SyncEntityType.TRANSACTION, "old", deletedAt = 1, deletedBy = "a"),
+                SyncTombstone(SyncEntityType.TRANSACTION, "new", deletedAt = 100, deletedBy = "a"),
+            )
+        )
+        val merged = SyncMerge.merge(
+            local,
+            SyncPayload(),
+            now = 200,
+            tombstoneCutoff = 50,
+        ).payload
+        assertEquals(listOf("new"), merged.tombstones.map { it.id })
+    }
 }

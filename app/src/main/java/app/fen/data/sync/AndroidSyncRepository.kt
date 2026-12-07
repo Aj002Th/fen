@@ -34,4 +34,8 @@ class AndroidSyncRepository(
     override fun stampLegacy(now: Long) {
         repository.stampLegacy(now)
     }
+
+    override fun prune(now: Long) {
+        repository.pruneHistory(now)
+    }
 }
