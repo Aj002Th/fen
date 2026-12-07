@@ -12,19 +12,13 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** 下载并算好 SHA-256 的安装包。 */
 data class DownloadedApk(val file: File, val sha256: String)
 
-/** 清空更新缓存目录里的文件；目录不存在时不做任何事。 */
 fun cleanUpdatesDir(dir: File) {
     val files = dir.listFiles() ?: return
     files.forEach { if (it.isFile) it.delete() }
 }
 
-/**
- * 把 release 里的 APK 下到 `cacheDir/updates/`。
- * 每次下载前清空目录，失败或取消时删除半成品。
- */
 class ApkDownloader(
     private val updatesDir: File,
     private val userAgent: String,
@@ -77,7 +71,6 @@ class ApkDownloader(
         }
     }
 
-    /** 取 `.sha256` 文件里的哈希；拿不到时返回可读失败。 */
     suspend fun fetchExpectedSha256(url: String): Result<String> = withContext(Dispatchers.IO) {
         try {
             val connection = openConnection(url)

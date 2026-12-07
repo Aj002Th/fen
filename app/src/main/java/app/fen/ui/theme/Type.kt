@@ -9,7 +9,6 @@ import androidx.compose.ui.unit.sp
 private val Sans = FontFamily.SansSerif
 
 val FenTypography = Typography(
-    // 金额 / 超大数字
     displayLarge = TextStyle(
         fontFamily = Sans, fontWeight = FontWeight.Bold,
         fontSize = 48.sp, lineHeight = 52.sp, letterSpacing = (-1.6).sp,
@@ -22,7 +21,6 @@ val FenTypography = Typography(
         fontFamily = Sans, fontWeight = FontWeight.Bold,
         fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.8).sp,
     ),
-    // 页面标题
     headlineLarge = TextStyle(
         fontFamily = Sans, fontWeight = FontWeight.Bold,
         fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.9).sp,
@@ -73,5 +71,4 @@ val FenTypography = Typography(
     ),
 )
 
-/** 金额、数字统一等宽，避免字体宽度变化导致布局跳动。 */
 fun TextStyle.money(): TextStyle = copy(fontFeatureSettings = "tnum")

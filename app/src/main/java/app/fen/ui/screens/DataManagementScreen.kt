@@ -37,7 +37,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** 数据概览 + 操作入口：低频数据操作从设置里收拢到这里。 */
 @Composable
 fun DataManagementScreen(
     transactionCount: Int,

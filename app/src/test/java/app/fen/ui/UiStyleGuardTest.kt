@@ -4,10 +4,6 @@ import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 轻量静态守卫：防止 Compose 源码重新出现裸颜色、裸圆角、Material 组件。
- * 令牌和组件本身在 theme/、FenSheet/FenButton/FenTextField 内实现。
- */
 class UiStyleGuardTest {
 
     private val sourceRoot: File = sequenceOf(

@@ -41,17 +41,9 @@ data class DecryptedSyncFile(
     val payload: SyncPayload,
 )
 
-/**
- * 云端文件的加密与解密。
- *
- * 文件头是明文：格式、版本、写入设备、盐和 IV，用来在不知道密码时
- * 也能看出「这是哪个版本」。正文先 gzip 再 AES-256-GCM 加密。
- *
- * format 2 起把文件头也纳入 AAD，头被改过就无法解密；format 1 的旧文件
- * 仍然能读，只是没有头认证。
- */
 object SyncCrypto {
 
+    // format 2：文件头参与 AAD，正文 gzip；format 1 旧文件仍需能解密。
     const val CURRENT_FORMAT = 2
     const val DEFAULT_ITERATIONS = 600_000
     const val KEY_BYTES = 32
@@ -82,7 +74,6 @@ object SyncCrypto {
         }
     }
 
-    /** 只读明文头；不碰密文，也不需要密码。 */
     fun readMeta(fileJson: String): SyncFileMeta {
         val root = parseEnvelope(fileJson)
         val format = root.optInt("format", 0)
@@ -149,7 +140,6 @@ object SyncCrypto {
         }.toString()
     }
 
-    /** 密码错、头被改或正文被改时抛异常，不会产出一份可上传的载荷。 */
     fun decrypt(fileJson: String, key: ByteArray): DecryptedSyncFile {
         require(key.size == KEY_BYTES) { "同步密钥长度不对" }
         val root = parseEnvelope(fileJson)

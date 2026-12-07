@@ -89,7 +89,6 @@ class McpServer(
         val headers = call.toRequestHeaders()
         val clientIp = call.request.local.remoteAddress
 
-
         validateHeaders(headers, allowedHosts())?.let { rejection ->
             onRejected(headers, clientIp, rejection.status, rejection.message)
             respondRejection(call, rejection)

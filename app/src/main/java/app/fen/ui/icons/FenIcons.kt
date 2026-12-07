@@ -4,10 +4,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.*
 
-/**
- * Fen 的语义图标层。页面只从这里取图标，不直接依赖 Material Symbols 的 snake_case 名称。
- * UI 层禁止出现裸 Icons.* / MaterialSymbols.*。
- */
 object FenIcons {
     val AccountBalance: ImageVector = MaterialSymbols.Rounded.Account_balance
     val AccountBalanceWallet: ImageVector = MaterialSymbols.Rounded.Account_balance_wallet

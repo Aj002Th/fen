@@ -38,9 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/**
- * 用系统悬浮窗承载 Compose 记账表单，不打开 Fen 的 Activity。
- */
 class BookkeepingOverlayService : Service() {
 
     private var windowManager: WindowManager? = null

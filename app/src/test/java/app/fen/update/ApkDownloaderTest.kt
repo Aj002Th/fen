@@ -43,7 +43,6 @@ class ApkDownloaderTest {
                     }
                 }
             } catch (_: Exception) {
-                // client disconnect / server close
             }
         }
 

@@ -10,15 +10,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import app.fen.BuildConfig
 import app.fen.autobook.overlay.BookkeepingOverlayService
 
-/**
- * iCost 风格的触发层：
- * - 只处理支持的包和支付结果/账单详情页模板
- * - 分来源 120ms / 300ms 延迟
- * - 2 秒同事件/同页面去重
- * - 列表页/入口页直接跳过
- *
- * 不解析金额/商户，也不自动写库；模板命中后只负责拉起 Fen 的手动记账浮层。
- */
 class PaymentAccessibilityService : AccessibilityService() {
 
     private companion object {

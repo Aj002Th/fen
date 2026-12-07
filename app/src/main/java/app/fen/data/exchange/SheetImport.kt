@@ -2,14 +2,6 @@ package app.fen.data.exchange
 
 import app.fen.data.TxType
 
-/**
- * 把 iCost 导出/模板、以及通用账单 CSV 的表格读成 [ParsedRecord]。
- *
- * 按「表头名」定位列，不依赖列顺序；兼容：
- * - iCost 导出（20 列，日期 `2024/01/01 00:06`，支出为负）
- * - iCost 导入模板（10 列，日期 `2011年01月11日 12:00:00`，金额为正）
- * - Fen 自己的 CSV、以及常见的微信/支付宝原始账单表头
- */
 object SheetImport {
 
     private enum class Field { DATE, TYPE, AMOUNT, CATEGORY, SUBCATEGORY, NOTE, ACCOUNT, CURRENCY }
@@ -70,7 +62,6 @@ object SheetImport {
             val type = when {
                 rawType == RawType.EXPENSE -> TxType.EXPENSE
                 rawType == RawType.INCOME -> TxType.INCOME
-                // 转账 / 缺失类型：按正负号判断方向（负数=转出，正数=转入）
                 money < 0 -> TxType.EXPENSE
                 money > 0 -> TxType.INCOME
                 else -> TxType.EXPENSE
@@ -98,7 +89,6 @@ object SheetImport {
         )
     }
 
-    /** 同一文件内完全相同的记录（同时间/类型/金额/备注）标记为疑似重复，不自动删除。 */
     fun markDuplicates(records: List<ParsedRecord>): List<ParsedRecord> {
         val seen = HashSet<String>()
         return records.map { record ->

@@ -25,16 +25,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
-/**
- * 目前数据量很小，整库加载进内存 + 写后刷新即可。
- * 等账单量级上来后再换成增量查询。
- *
- * MCP 的写入、撤销前像和幂等结果都在 fen.db 的同一个事务里提交，
- * 由 [writeLock] 和 UI 写入串行化。
- *
- * 所有本机写入与「应用同步结果」共用这把锁；同步落库时会整表替换，
- * 用户在合并期间刚记的一笔不能被抹掉。
- */
 class FenRepository(
     private val db: FenDb,
     private val autoMap: AutoMapStore,
@@ -71,13 +61,11 @@ class FenRepository(
         transactions = db.transactions(),
     )
 
-    /** 本地写成功之后：通知同步有改动，再刷新界面状态。 */
     private fun afterWrite() {
         onLocalChange()
         refresh()
     }
 
-    /** UI 写入的增量更新：不重新读整库，只把变化合并进当前快照。 */
     private fun afterWriteDelta(update: (Snapshot) -> Snapshot) {
         onLocalChange()
         if (!_ready.value) {
@@ -172,7 +160,6 @@ class FenRepository(
         }
     }
 
-    /** 记账页读的就是这个顺序，写完立刻生效。 */
     fun reorderCategories(type: TxType, orderedIds: List<String>) {
         synchronized(writeLock) {
             db.reorderCategories(type, orderedIds)
@@ -203,7 +190,6 @@ class FenRepository(
         }
     }
 
-    /** 转移流水并删除分类 */
     fun mergeCategory(fromId: String, intoId: String) {
         synchronized(writeLock) {
             db.reassignCategory(fromId, intoId)
@@ -220,7 +206,6 @@ class FenRepository(
         }
     }
 
-    /** 删除分类以及它名下的所有流水 */
     fun deleteCategoryWithTransactions(id: String) {
         synchronized(writeLock) {
             autoMap.deleteForCategory(id)
@@ -236,7 +221,6 @@ class FenRepository(
 
     fun nextCategoryOrder(): Int = db.nextCategoryOrder()
 
-    /** 写入一次导入（分类 + 流水 + 批次），单事务完成。 */
     fun applyImport(plan: ImportPlan, batch: ImportBatch) {
         if (plan.transactions.isEmpty()) return
         synchronized(writeLock) {
@@ -250,7 +234,6 @@ class FenRepository(
         }
     }
 
-    /** 恢复 Fen JSON 备份：整体替换（覆盖）现有分类与流水。 */
     fun restoreBackup(backup: FenBackup) {
         synchronized(writeLock) {
             db.replaceAll(backup.categories, backup.transactions)
@@ -269,7 +252,6 @@ class FenRepository(
         db.ensureUncategorized(type)
     }
 
-    /** 撤销一次导入：删除该批次写入的流水与批次记录（保留导入时新建的空分类）。 */
     fun deleteImportBatch(id: String) {
         synchronized(writeLock) {
             db.deleteImportBatch(id)
@@ -283,7 +265,6 @@ class FenRepository(
 
     fun importBatches(): List<ImportBatch> = db.importBatches()
 
-    /** 开发/验收用：生成演示数据 */
     fun seedDemoData(count: Int = 400, daysBack: Int = 180) {
         synchronized(writeLock) {
             db.seedDemoData(count, daysBack)
@@ -291,7 +272,6 @@ class FenRepository(
         }
     }
 
-    /** 开发/验收用：清空流水（保留分类） */
     fun clearTransactions() {
         synchronized(writeLock) {
             db.clearTransactions()
@@ -300,8 +280,6 @@ class FenRepository(
             }
         }
     }
-
-    // ---------- MCP 写入 ----------
 
     override fun idempotency(key: String): IdempotencyRecord? = db.idempotency(key)
 
@@ -535,19 +513,13 @@ class FenRepository(
         }
     }
 
-    /* ------------------------------ 云端同步 ------------------------------ */
-
     fun syncSnapshot(): SyncPayload = db.syncSnapshot()
 
-    /**
-     * 应用合并结果。锁内重新读一次本机账本并交给 [merge] 再合一次，
-     * 保证「合并期间用户刚记的那一笔」不会被整表替换抹掉。
-     * 这不是本地新改动，不触发同步脏标记。
-     */
     fun applySync(
         payload: SyncPayload,
         merge: (SyncPayload) -> SyncPayload,
     ): SyncPayload {
+        // 整表替换前在写锁内再合一次，避免同步期间刚记的一笔被抹掉。
         val merged = synchronized(writeLock) {
             val result = merge(db.syncSnapshot())
             db.applySync(result)
@@ -557,7 +529,6 @@ class FenRepository(
         return merged
     }
 
-    /** 精确替换，不再和本机内容合并。用户明确选择「改用云端」时用。 */
     fun replaceSync(payload: SyncPayload) {
         synchronized(writeLock) {
             db.applySync(payload)
@@ -565,7 +536,6 @@ class FenRepository(
         refresh()
     }
 
-    /** 打开同步时，给同步之前就存在的旧记录补上修改时间。 */
     fun stampLegacy(at: Long) = synchronized(writeLock) {
         db.stampLegacyRecords(at)
     }

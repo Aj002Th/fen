@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import java.io.File
 
-/** 把 CSV 写到 cache，再拉起系统分享。没有可处理的应用时返回 false。 */
 object CsvShare {
 
     fun share(context: Context, fileName: String, content: String): Boolean {

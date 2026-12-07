@@ -25,10 +25,6 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 
-/**
- * 明细/搜索结果共用的一行：分类图标 + 分类名 + 副标题 + 收支金额。
- * 不传 onClick/onLongClick 时是一行静态展示。
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TransactionRow(

@@ -147,7 +147,6 @@ class PlannerTest {
         assertEquals("群收款", bucketed[3].sourceCategory)
         assertEquals("", bucketed[3].rawCategory)
 
-        // 收了一笔扫码付款，备注认不出是什么：方向是收入，也该归到收入转账
         val received = CategorySuggest.bucketize(
             listOf(record("扫二维码付款", type = TxType.INCOME, amount = 5000, note = "张三")),
             withNew,
@@ -175,7 +174,6 @@ class PlannerTest {
         assertEquals("商户消费", bucketed[0].rawCategory)
         assertEquals("未归类", bucketed[1].sourceCategory)
         assertEquals("商户消费", bucketed[1].rawCategory)
-        // 非通用来源保持原样
         assertEquals("餐饮美食", bucketed[2].sourceCategory)
         assertEquals("", bucketed[2].rawCategory)
     }

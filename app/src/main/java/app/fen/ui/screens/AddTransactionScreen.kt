@@ -140,7 +140,6 @@ fun AddTransactionScreen(
     val categories = remember(snapshot.categories, type) {
         snapshot.categories.filter { it.type == type }.sortedBy { it.sortOrder }
     }
-    // 与手工记账完全一致：分类为空时默认选中第一个，保证「完成」始终可用。
     val selectedCategoryId = categories.firstOrNull { it.id == categoryId }?.id
         ?: categories.firstOrNull()?.id
     val suggestions = remember(
@@ -157,7 +156,6 @@ fun AddTransactionScreen(
     val imeVisible = WindowInsets.isImeVisible
     var imeWasVisible by remember { mutableStateOf(false) }
 
-    // 用户按返回键收起系统键盘时，备注框可能仍持有焦点；清掉焦点让数字键盘回来。
     LaunchedEffect(imeVisible) {
         if (imeVisible) {
             imeWasVisible = true
@@ -186,7 +184,6 @@ fun AddTransactionScreen(
     val amountMinor = parseAmountToMinor(amountText)
     val canSave = amountMinor > 0 && selectedCategoryId != null
 
-    // 点金额、分类、日期等区域时收起系统键盘，恢复自带数字键盘。
     fun dismissNoteFocus() {
         if (noteFocused) noteFocused = false
         focusManager.clearFocus()
@@ -259,7 +256,6 @@ fun AddTransactionScreen(
 
             Spacer(Modifier.height(6.dp))
 
-            // 只有分类区域可以滚动；底部滚到底部会淡出，提示还有内容
             Box(
                 Modifier
                     .weight(1f)
@@ -644,11 +640,8 @@ private fun formatDateTime(dateTime: LocalDateTime): String {
     }
 }
 
-
-
 private data class Suggestion(val category: Category, val amount: Long)
 
-/** 近 30 天出现次数 >= 3 的分类，按「次数 - 3×降权次数」排序；不足 3 个时用最近记录补齐 */
 private fun buildSuggestions(
     snapshot: Snapshot,
     type: TxType,
@@ -691,6 +684,3 @@ private fun median(values: List<Long>): Long {
     val mid = sorted.size / 2
     return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
 }
-
-
-

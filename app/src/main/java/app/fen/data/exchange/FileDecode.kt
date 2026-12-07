@@ -8,23 +8,17 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 
-/** 导入文件的识别结果。 */
 sealed interface ParsedFile {
     data class Backup(val backup: FenBackup) : ParsedFile
     data class Sheet(val result: SheetResult) : ParsedFile
 }
 
-/** 可以展示给用户的解析错误。 */
 class ImportParseException(message: String) : Exception(message)
 
 object FileDecode {
 
     private const val MAX_BYTES = 64 * 1024 * 1024
 
-    /**
-     * 按内容识别文件；[source] 只用于确认类型和给出更准确的提示。
-     * 默认 [ImportSource.AUTO] 完全按内容判断。
-     */
     fun parse(
         fileName: String,
         bytes: ByteArray,
@@ -88,10 +82,6 @@ object FileDecode {
     fun isZip(bytes: ByteArray): Boolean =
         bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()
 
-    /**
-     * 中文 CSV 可能是 UTF-8、GBK/GB18030 或 UTF-16（带 BOM）。
-     * 先严格按 UTF-8 解码，失败再退回 GB18030。
-     */
     fun decodeText(bytes: ByteArray): String {
         if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
             return String(bytes.copyOfRange(2, bytes.size), Charset.forName("UTF-16LE"))

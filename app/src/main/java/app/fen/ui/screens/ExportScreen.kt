@@ -251,7 +251,6 @@ private fun TimePreset.range(customFrom: LocalDate, customTo: LocalDate): Pair<L
     }
 }
 
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryGroup(

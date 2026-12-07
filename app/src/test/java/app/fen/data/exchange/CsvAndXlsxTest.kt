@@ -46,7 +46,6 @@ class CsvAndXlsxTest {
         assertEquals("2024/01/01 00:06", rows[1][0])
         assertEquals("123.45", rows[1][1])
         assertEquals("测试", rows[1][2])
-        // 第 3 行用 inlineStr，且跳过 B 列
         assertEquals("内联", rows[2][0])
         assertEquals("", rows[2][1])
         assertEquals("文本", rows[2][2])

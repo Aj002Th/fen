@@ -30,7 +30,7 @@ class AnalyticsTest {
 
     @Test
     fun `week period starts monday and ends today for current week`() {
-        val today = LocalDate.of(2026, 11, 22) // Sunday
+        val today = LocalDate.of(2026, 11, 22)
         val period = statsPeriod(StatsMode.WEEK, today, null, null, today)
 
         assertEquals(LocalDate.of(2026, 11, 16), period.start)
@@ -296,8 +296,8 @@ class AnalyticsTest {
             LocalDate.of(2026, 11, 22),
         )
         val txs = listOf(
-            tx(TxType.EXPENSE, 100, LocalDate.of(2026, 11, 16)), // Monday
-            tx(TxType.EXPENSE, 200, LocalDate.of(2026, 11, 22)), // Sunday
+            tx(TxType.EXPENSE, 100, LocalDate.of(2026, 11, 16)),
+            tx(TxType.EXPENSE, 200, LocalDate.of(2026, 11, 22)),
         )
 
         val stats = buildStats(txs, emptyList(), period)
@@ -408,4 +408,3 @@ class AnalyticsTest {
         assertTrue(stats.averageExpense > 0)
     }
 }
-

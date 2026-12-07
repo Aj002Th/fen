@@ -3,13 +3,6 @@ package app.fen.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Fen 自己的无损备份格式（JSON），用于导出与恢复。
- *
- * 与 CSV 的分工：
- * - CSV 是给人看/改的，分类按名字走，导入时重新映射；
- * - JSON 保留 id、图标、颜色、精确时间，恢复后与导出前完全一致。
- */
 data class FenBackup(
     val version: Int,
     val exportedAt: Long,
@@ -56,7 +49,6 @@ object FenBackupCodec {
         return root.toString(2)
     }
 
-    /** 不是 Fen 备份（或版本过高）时返回 null。 */
     fun decode(text: String): FenBackup? {
         val clean = text.removePrefix("\uFEFF").trim()
         if (clean.isEmpty() || !clean.startsWith("{")) return null

@@ -552,7 +552,6 @@ private fun CloudConfigSheet(
     }
 }
 
-/** 检查 / 创建目录的结果卡片：图标 + 标题 + 说明，必要时带上要操作的地址。 */
 @Composable
 private fun CloudStatusCard(
     tint: Color,

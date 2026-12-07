@@ -7,12 +7,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-/* ------------------------------------------------------------------
- * 版本号统一放在仓库根目录的 version.properties：
- *   versionCode=17
- *   versionName=0.7.1
- * 发版 PR 只改这个文件；Release workflow 读取它并自动打 tag。
- * ------------------------------------------------------------------ */
+
+
+
+
+
+// versionCode 必须单调递增；只在 release/ 分支修改 version.properties。
 val versionProps = Properties().apply {
     val file = rootProject.file("version.properties")
     if (!file.isFile) throw GradleException("缺少 version.properties")
@@ -24,13 +24,12 @@ val appVersionName = versionProps.getProperty("versionName")?.trim()
     ?.takeIf { it.isNotEmpty() }
     ?: throw GradleException("version.properties 缺少 versionName")
 
-/* ------------------------------------------------------------------
- * 正式版签名：
- *   本地：keystore.properties（已 gitignore）
- *   CI ：FEN_KEYSTORE_PATH / FEN_KEYSTORE_PASSWORD / FEN_KEY_ALIAS / FEN_KEY_PASSWORD
- * 两者都没有时回退 debug 签名，方便本地自测；CI 会设置
- * FEN_REQUIRE_RELEASE_SIGNING=true，缺配置直接失败。
- * ------------------------------------------------------------------ */
+
+
+
+
+
+
 val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.isFile) file.inputStream().use { load(it) }
@@ -57,13 +56,12 @@ if (System.getenv("FEN_REQUIRE_RELEASE_SIGNING") == "true" && !hasReleaseSigning
     )
 }
 
-/* ------------------------------------------------------------------
- * 开发版隔离：
- *   - 正式版 applicationId = app.fen
- *   - 开发版 applicationId = app.fen.dev.<分支名>，可以和正式版共存
- *   - 开发版图标底色根据分支名生成不同色相，桌面上一眼区分
- *   - 可用 FEN_DEV_ID 环境变量覆盖分支名
- * ------------------------------------------------------------------ */
+
+
+
+
+
+
 
 fun git(vararg args: String): String? = try {
     val process = ProcessBuilder(listOf("git") + args)
@@ -172,6 +170,7 @@ android {
     }
 
     buildTypes {
+        // 开发版用分支专属 applicationId，和正式版共存。
         debug {
             applicationIdSuffix = ".dev.$devId"
             versionNameSuffix = "-dev.$devId"
@@ -185,8 +184,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // 已有正式 keystore 时使用正式签名；本地没配置时沿用 debug keystore 便于自测。
-            // CI 发布必须提供正式签名（FEN_REQUIRE_RELEASE_SIGNING=true）。
+            // CI 发版必须用正式签名；本地无配置时回退 debug，方便自测。
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
@@ -230,7 +228,3 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.json)
 }
-
-
-
-

@@ -1,6 +1,5 @@
 package app.fen.data.sync
 
-/** 这次上传会让账少掉一大截，需要先问用户。 */
 data class ShrinkFinding(
     val blocked: Boolean,
     val removedTransactions: Int,
@@ -12,22 +11,15 @@ data class MergeOutcome(
     val shrink: ShrinkFinding,
 )
 
-/**
- * 按 id 合并两份完整快照。
- *
- * 每条记录、每条墓碑都是一个候选，谁的操作时间更晚谁赢；
- * 时间相同比设备 id，再相同比内容，保证两台手机算出同一个结果。
- * 删除也是一次操作：删除更晚，记录消失；修改更晚，记录回来。
- */
 object SyncMerge {
 
     const val MIN_REMOVED = 20
 
-    /** 墓碑保留 180 天；超过后不再参与合并和上传。 */
     const val TOMBSTONE_RETENTION_MS = 180L * 24 * 60 * 60 * 1000
 
     private const val TOMBSTONE_CONTENT = "\u0000tombstone"
 
+    // 时间相同时依次比较设备 id 和内容，保证两台设备合并结果一致。
     fun merge(
         local: SyncPayload,
         remote: SyncPayload,
@@ -86,12 +78,6 @@ object SyncMerge {
         return MergeOutcome(merged, shrink(merged, remote, countTombstones))
     }
 
-    /**
-     * 判断准备上传的这份快照相对云端（或基准）是否少得可疑。
-     *
-     * 有墓碑的删除是用户做的，不算「说不清」；但合并后一条流水都不剩、
-     * 云端还有，仍然要问，避免误点清空把云端也清掉。
-     */
     fun shrink(
         uploaded: SyncPayload,
         reference: SyncPayload,
@@ -206,8 +192,6 @@ object SyncMerge {
             when {
                 mine == null -> theirs
                 theirs == null -> mine
-                // 两边都还没在打开同步之后改过：保留正在同步的这台手机的值，
-                // 避免第一次对上时用另一台的主题盖掉正在看的这台。
                 mine.updatedAt == 0L && theirs.updatedAt == 0L -> mine
                 beatsSetting(theirs, mine) -> theirs
                 else -> mine

@@ -47,22 +47,15 @@ fun List<Tx>.groupByDay(): List<DayGroup> = groupBy { it.occurredAt.toLocalDate(
     .toSortedMap(compareByDescending { it })
     .map { (date, items) -> DayGroup(date, items.sortedByDescending { it.occurredAt }, items.totals()) }
 
-/** 近 n 天的支出合计，用于趋势图 */
 fun List<Tx>.dailyExpense(days: List<LocalDate>): List<Long> {
     val byDay = filter { it.type == TxType.EXPENSE }.groupBy { it.occurredAt.toLocalDate() }
     return days.map { day -> byDay[day]?.sumOf { it.amount } ?: 0L }
 }
 
-/* ------------------------------- 统计看板 ------------------------------- */
-
 enum class StatsMode { WEEK, MONTH, YEAR, ALL, RANGE }
 
 enum class BucketUnit { DAY, MONTH, YEAR }
 
-/**
- * 统计区间。起止日均包含。
- * previous 为上一周期（同长度）；全部范围没有上一周期。
- */
 data class StatsPeriod(
     val mode: StatsMode,
     val start: LocalDate,
@@ -187,7 +180,6 @@ fun StatsPeriod.bucketUnit(): BucketUnit = when (mode) {
     }
 }
 
-/** 趋势图比汇总表更细：全部/长范围优先按月，避免只有两三根柱子。 */
 fun StatsPeriod.trendBucketUnit(): BucketUnit = when (mode) {
     StatsMode.WEEK, StatsMode.MONTH -> BucketUnit.DAY
     StatsMode.YEAR -> BucketUnit.MONTH
