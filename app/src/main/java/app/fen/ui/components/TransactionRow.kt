@@ -15,6 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fen.data.TxType
@@ -40,10 +43,29 @@ fun TransactionRow(
     onLongClick: (() -> Unit)? = null,
 ) {
     val clickable = if (onClick != null || onLongClick != null) {
-        Modifier.combinedClickable(
-            onClick = { onClick?.invoke() },
-            onLongClick = onLongClick,
-        )
+        val edit = onClick
+        val delete = onLongClick
+        Modifier
+            .combinedClickable(
+                onClick = { edit?.invoke() },
+                onLongClick = delete,
+            )
+            .semantics {
+                customActions = buildList {
+                    edit?.let {
+                        add(CustomAccessibilityAction("编辑") {
+                            it()
+                            true
+                        })
+                    }
+                    delete?.let {
+                        add(CustomAccessibilityAction("删除") {
+                            it()
+                            true
+                        })
+                    }
+                }
+            }
     } else {
         Modifier
     }

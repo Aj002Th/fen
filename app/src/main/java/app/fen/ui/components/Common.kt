@@ -517,7 +517,7 @@ fun AmountKeypad(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KeyCell(".", Modifier.weight(1f)) { onDot() }
             KeyCell("0", Modifier.weight(1f)) { onDigit("0") }
-            KeyCell("⌫", Modifier.weight(1f)) { onBackspace() }
+            KeyCell("⌫", Modifier.weight(1f), contentDescription = "删除") { onBackspace() }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -558,10 +558,17 @@ fun AmountKeypad(
 }
 
 @Composable
-private fun KeyCell(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun KeyCell(
+    label: String,
+    modifier: Modifier = Modifier,
+    contentDescription: String = label,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(52.dp),
+        modifier = modifier
+            .height(52.dp)
+            .semantics { this.contentDescription = contentDescription },
         shape = RoundedCornerShape(FenRadius.tile),
         color = Fen.colors.surface,
     ) {

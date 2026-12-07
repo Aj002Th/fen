@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -148,6 +150,11 @@ fun DualBarChart(
         return
     }
     val maxValue = buckets.maxOf { maxOf(it.expense, it.income) }.coerceAtLeast(1L)
+    val description = remember(buckets) {
+        val maxExpense = buckets.maxOfOrNull { it.expense } ?: 0L
+        val maxIncome = buckets.maxOfOrNull { it.income } ?: 0L
+        "收支柱状图，共 ${buckets.size} 个时间点；最高支出 ${formatMoney(maxExpense)}，最高收入 ${formatMoney(maxIncome)}"
+    }
     val dividerColor = Fen.colors.divider
     val selectedColor = Fen.colors.surfaceMuted.copy(alpha = 0.7f)
     val expenseColor = Fen.colors.expense
@@ -157,6 +164,7 @@ fun DualBarChart(
             Modifier
                 .fillMaxWidth()
                 .height(142.dp)
+                .semantics { contentDescription = description }
                 .pointerInput(buckets) {
                     detectTapGestures { offset ->
                         val slot = size.width.toFloat() / buckets.size
@@ -256,12 +264,18 @@ fun CumulativeChart(
     val cursorColor = Fen.colors.inkFaint
     val incomeColor = Fen.colors.income
     val expenseColor = Fen.colors.expense
+    val description = remember(values) {
+        val first = values.firstOrNull() ?: 0L
+        val last = values.lastOrNull() ?: 0L
+        "累计结余折线，共 ${values.size} 个时间点；从 ${formatSignedMoney(first)} 到 ${formatSignedMoney(last)}"
+    }
 
     Column {
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(124.dp)
+                .semantics { contentDescription = description }
                 .pointerInput(values) {
                     detectTapGestures { offset ->
                         val step = size.width.toFloat() / (values.size - 1).coerceAtLeast(1)
@@ -370,9 +384,16 @@ fun CategoryDonut(
         return
     }
     val selected = entries.firstOrNull { it.key == selectedKey }
+    val description = remember(entries, total) {
+        val parts = entries.take(4).joinToString("，") {
+            "${it.label} ${sharePercent(it.amount.toDouble() / total)}"
+        }
+        "分类占比环形图，共 ${entries.size} 类；$parts"
+    }
     Box(
         modifier = Modifier
             .size(168.dp)
+            .semantics { contentDescription = description }
             .pointerInput(entries, total) {
                 detectTapGestures { offset ->
                     val center = Offset(size.width / 2f, size.height / 2f)
