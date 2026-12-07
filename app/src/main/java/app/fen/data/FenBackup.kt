@@ -95,6 +95,7 @@ object FenBackupCodec {
                 if (id.isEmpty()) continue
                 val type = parseType(item.optString("type")) ?: continue
                 val amount = kotlin.math.abs(item.optLong("amount", 0L))
+                if (amount <= 0L) continue
                 val occurredAt = item.optLong("occurredAt", 0L)
                 if (occurredAt <= 0L) continue
                 val categoryId = item.optString("categoryId").takeIf { it.isNotBlank() }
