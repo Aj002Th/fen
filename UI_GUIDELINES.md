@@ -257,6 +257,7 @@ LazyColumn(
 - **触感**：FAB、危险确认、保存成功、数字键盘用确认触感；普通行点击不加。
 - **撤销**：删除使用二次确认，不再叠加 Snackbar 撤销，避免两套机制。
 - **返回**：二级页系统返回 + 顶部圆形返回；根页返回退出应用。
+- **系统返回动画**：Manifest 保持 `enableOnBackInvokedCallback="false"`，返回统一走 NavHost 的左右 slide + fade。不要直接打开系统 predictive back：它会让整块 Activity 缩放，与 FenMotion 的页面滑动冲突；要做时必须先给 NavHost 接入 predictive 进度。
 
 ## 8. 文案
 
