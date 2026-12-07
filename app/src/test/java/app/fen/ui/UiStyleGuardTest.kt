@@ -19,6 +19,7 @@ class UiStyleGuardTest {
         "ui/components/FenSheet.kt",
         "ui/components/FenButton.kt",
         "ui/components/FenTextField.kt",
+        "ui/components/FenDragHandle.kt",
         "ui/icons/FenIcons.kt",
     )
 
@@ -49,6 +50,9 @@ class UiStyleGuardTest {
                     }
                     if (Regex("""\b(Button|TextButton|Checkbox)\(""").containsMatchIn(line)) {
                         offenders += "$where  <- 请用 FenButton / FenTextAction / FenSwitch"
+                    }
+                    if (line.contains("FenIcons.DragIndicator")) {
+                        offenders += "$where  <- 可排序列表请用 FenDragHandle"
                     }
                     if (Regex("""\bIcons\.|MaterialSymbols\.""").containsMatchIn(line)) {
                         offenders += "$where  <- 图标请从 FenIcons 取，不要直接依赖图标库"
