@@ -13,23 +13,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +49,9 @@ import app.fen.ui.components.FenCard
 import app.fen.ui.components.FenConfirmDialog
 import app.fen.ui.components.FenRow
 import app.fen.ui.components.FenSheet
+import app.fen.ui.components.FenSwitch
 import app.fen.ui.components.FenTextAction
+import app.fen.ui.components.FenTextField
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.components.FenTopBar
@@ -278,7 +274,6 @@ private fun CloudConnectingRow() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CloudConfigSheet(
     probe: CloudProbe,
@@ -326,35 +321,35 @@ private fun CloudConfigSheet(
                 color = Fen.colors.inkSoft,
             )
 
-            OutlinedTextField(
+            FenTextField(
                 value = endpoint,
                 onValueChange = {
                     endpoint = it
                     edited()
                 },
-                label = { Text("WebDAV 目录") },
-                placeholder = { Text("https://dav.example.com/fen") },
-                supportingText = { Text("目录需要可写；不存在时可以在这里创建。") },
+                label = "WebDAV 目录",
+                placeholder = "https://dav.example.com/fen",
+                supportingText = "目录需要可写；不存在时可以在这里创建。",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            FenTextField(
                 value = username,
                 onValueChange = {
                     username = it
                     edited()
                 },
-                label = { Text("用户名") },
+                label = "用户名",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            FenTextField(
                 value = password,
                 onValueChange = {
                     password = it
                     edited()
                 },
-                label = { Text("密码") },
+                label = "密码",
                 singleLine = true,
                 visualTransformation = if (showWebDavPassword) {
                     VisualTransformation.None
@@ -373,13 +368,14 @@ private fun CloudConfigSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(
+                FenSwitch(
                     checked = allowInsecure,
                     onCheckedChange = {
                         allowInsecure = it
                         edited()
                     },
                 )
+                Spacer(Modifier.width(12.dp))
                 Text("允许 HTTP（不推荐）", style = MaterialTheme.typography.bodyMedium)
             }
 
@@ -436,21 +432,17 @@ private fun CloudConfigSheet(
                             message = "云端还没有账本，设置一个同步密码就能开始上传。",
                         )
                     }
-                    OutlinedTextField(
+                    FenTextField(
                         value = syncPassword,
                         onValueChange = { syncPassword = it },
-                        label = { Text(if (probe.hasRemote) "原同步密码" else "同步密码") },
+                        label = if (probe.hasRemote) "原同步密码" else "同步密码",
                         isError = !probe.hasRemote &&
                             syncPassword.isNotEmpty() &&
                             syncPassword.length < MIN_SYNC_PASSWORD_LENGTH,
-                        supportingText = {
-                            Text(
-                                if (probe.hasRemote) {
-                                    "换手机时要用它打开云端账本，丢了打不开"
-                                } else {
-                                    "至少 $MIN_SYNC_PASSWORD_LENGTH 位；换手机时要用它打开云端账本，丢了打不开"
-                                }
-                            )
+                        supportingText = if (probe.hasRemote) {
+                            "换手机时要用它打开云端账本，丢了打不开"
+                        } else {
+                            "至少 $MIN_SYNC_PASSWORD_LENGTH 位；换手机时要用它打开云端账本，丢了打不开"
                         },
                         singleLine = true,
                         visualTransformation = if (showSyncPassword) {
@@ -467,18 +459,18 @@ private fun CloudConfigSheet(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (!probe.hasRemote) {
-                        OutlinedTextField(
+                        FenTextField(
                             value = syncPasswordConfirm,
                             onValueChange = { syncPasswordConfirm = it },
-                            label = { Text("再输一次同步密码") },
+                            label = "再输一次同步密码",
                             isError = syncPasswordConfirm.isNotEmpty() &&
                                 syncPasswordConfirm != syncPassword,
-                            supportingText = {
-                                if (syncPasswordConfirm.isNotEmpty() &&
-                                    syncPasswordConfirm != syncPassword
-                                ) {
-                                    Text("两次输入的同步密码不一样")
-                                }
+                            supportingText = if (syncPasswordConfirm.isNotEmpty() &&
+                                syncPasswordConfirm != syncPassword
+                            ) {
+                                "两次输入的同步密码不一样"
+                            } else {
+                                null
                             },
                             singleLine = true,
                             visualTransformation = if (showSyncConfirm) {

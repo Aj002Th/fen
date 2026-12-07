@@ -5,33 +5,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 轻量静态守卫：防止 UI 层重新出现裸颜色、裸圆角、Material AlertDialog /
- * 直接使用 ModalBottomSheet。令牌和组件本身在 theme/ 与 FenSheet/FenButton 内实现。
+ * 轻量静态守卫：防止 Compose 源码重新出现裸颜色、裸圆角、Material 组件。
+ * 令牌和组件本身在 theme/、FenSheet/FenButton/FenTextField 内实现。
  */
 class UiStyleGuardTest {
 
-    private val uiRoot: File = sequenceOf(
-        File("src/main/java/app/fen/ui"),
-        File("app/src/main/java/app/fen/ui"),
+    private val sourceRoot: File = sequenceOf(
+        File("src/main/java/app/fen"),
+        File("app/src/main/java/app/fen"),
     ).firstOrNull { it.isDirectory }
-        ?: error("找不到 ui 源码目录，工作目录：${File(".").absolutePath}")
+        ?: error("找不到 app/fen 源码目录，工作目录：${File(".").absolutePath}")
 
     private val exempt = setOf(
-        "theme/Color.kt",
-        "theme/Theme.kt",
-        "theme/Dimens.kt",
-        "components/FenSheet.kt",
-        "components/FenButton.kt",
-        "icons/FenIcons.kt",
+        "ui/theme/Color.kt",
+        "ui/theme/Theme.kt",
+        "ui/theme/Dimens.kt",
+        "ui/components/FenSheet.kt",
+        "ui/components/FenButton.kt",
+        "ui/components/FenTextField.kt",
+        "ui/icons/FenIcons.kt",
     )
 
     @Test
-    fun `ui layer uses design tokens`() {
+    fun `compose sources use design tokens`() {
         val offenders = mutableListOf<String>()
-        uiRoot.walkTopDown()
+        sourceRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .forEach { file ->
-                val relative = file.relativeTo(uiRoot).invariantSeparatorsPath
+                val relative = file.relativeTo(sourceRoot).invariantSeparatorsPath
                 if (relative in exempt) return@forEach
                 file.readLines().forEachIndexed { index, line ->
                     val where = "$relative:${index + 1}: ${line.trim()}"
@@ -47,13 +48,19 @@ class UiStyleGuardTest {
                     if (line.contains("ModalBottomSheet(")) {
                         offenders += "$where  <- 请用 FenSheet"
                     }
+                    if (line.contains("OutlinedTextField(")) {
+                        offenders += "$where  <- 请用 FenTextField"
+                    }
+                    if (Regex("""\b(Button|TextButton|Checkbox)\(""").containsMatchIn(line)) {
+                        offenders += "$where  <- 请用 FenButton / FenTextAction / FenSwitch"
+                    }
                     if (Regex("""\bIcons\.|MaterialSymbols\.""").containsMatchIn(line)) {
                         offenders += "$where  <- 图标请从 FenIcons 取，不要直接依赖图标库"
                     }
                 }
             }
         assertTrue(
-            "UI 样式守卫发现 ${offenders.size} 处违规：\n" + offenders.joinToString("\n"),
+            "样式守卫发现 ${offenders.size} 处违规：\n" + offenders.joinToString("\n"),
             offenders.isEmpty(),
         )
     }

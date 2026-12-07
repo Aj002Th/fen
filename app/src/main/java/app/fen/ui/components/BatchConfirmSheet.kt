@@ -1,4 +1,4 @@
-package app.fen.autobook.ui
+package app.fen.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,10 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,19 +38,20 @@ import app.fen.autobook.model.ParsedBill
 import app.fen.data.Category
 import app.fen.data.Tx
 import app.fen.data.TxType
-import app.fen.ui.components.IconBadge
+import app.fen.ui.icons.FenIcons
 import app.fen.ui.icons.categoryIcon
 import app.fen.ui.theme.Fen
+import app.fen.ui.theme.FenAccent
+import app.fen.ui.theme.FenRadius
+import app.fen.ui.theme.FenSize
+import app.fen.ui.theme.FenSpacing
+import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.toLocalDateTime
-import app.fen.ui.icons.FenIcons
 import java.time.format.DateTimeFormatter
 
 private val batchTimeFormat = DateTimeFormatter.ofPattern("M月d日 HH:mm")
-private val importBlue = Color(0xFF3E8BF2)
-private val fallbackCategoryColor = Color(0xFF7C8794)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BatchConfirmSheet(
     items: List<BatchItem>,
@@ -66,16 +65,13 @@ fun BatchConfirmSheet(
 ) {
     val successCount = items.count { it.bill != null }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = Fen.colors.bg,
-    ) {
+    FenSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = FenSpacing.screenH)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(FenSpacing.gapLarge),
         ) {
             BatchHeader(
                 count = successCount,
@@ -84,7 +80,7 @@ fun BatchConfirmSheet(
 
             LazyColumn(
                 modifier = Modifier.heightIn(max = 430.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(FenSpacing.gap),
                 contentPadding = PaddingValues(bottom = 2.dp),
             ) {
                 itemsIndexed(
@@ -126,9 +122,9 @@ private fun BatchHeader(count: Int, selectedCount: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconBadge(
             icon = FenIcons.ReceiptLong,
-            color = importBlue,
-            size = 46.dp,
-            iconSize = 22.dp,
+            color = FenAccent.blue,
+            size = FenSize.iconBadgeLarge,
+            iconSize = 20.dp,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -147,8 +143,8 @@ private fun BatchHeader(count: Int, selectedCount: Int) {
         if (count > 0) {
             Spacer(Modifier.width(8.dp))
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Fen.colors.surface,
+                shape = RoundedCornerShape(FenRadius.chip),
+                color = Fen.colors.surfaceMuted,
             ) {
                 Text(
                     text = "已选 $selectedCount / $count",
@@ -171,21 +167,23 @@ private fun BatchBillCard(
     onEdit: () -> Unit,
 ) {
     val type = bill.type ?: TxType.EXPENSE
-    val categoryColor = category?.let { Color(it.color) } ?: fallbackCategoryColor
+    val categoryColor = category?.let { Color(it.color) } ?: FenAccent.gray
     val amountColor = if (type == TxType.INCOME) Fen.colors.income else Fen.colors.expense
     val sign = if (type == TxType.INCOME) "+" else "-"
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = Fen.colors.surface,
+    FenCard(
+        radius = FenRadius.tile,
+        contentPadding = PaddingValues(
+            start = 2.dp,
+            top = 12.dp,
+            end = 10.dp,
+            bottom = 12.dp,
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onEdit),
     ) {
-        Row(
-            modifier = Modifier.padding(start = 2.dp, top = 12.dp, end = 10.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             BillCheckbox(checked = checked, onToggle = onToggle)
             Spacer(Modifier.width(2.dp))
             IconBadge(
@@ -209,8 +207,7 @@ private fun BatchBillCard(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "$sign${formatMoney(bill.amountMinor)}",
-                        style = MaterialTheme.typography.titleLarge
-                            .copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.titleLarge.money(),
                         color = amountColor,
                         maxLines = 1,
                     )
@@ -251,15 +248,11 @@ private fun BatchBillCard(
 
 @Composable
 private fun BatchErrorCard(item: BatchItem) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = Fen.colors.surface,
-        modifier = Modifier.fillMaxWidth(),
+    FenCard(
+        radius = FenRadius.tile,
+        contentPadding = PaddingValues(FenSpacing.gapLarge),
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(
                 icon = FenIcons.Error,
                 color = Fen.colors.expense,
@@ -286,7 +279,7 @@ private fun BatchErrorCard(item: BatchItem) {
 
 @Composable
 private fun DuplicateBadge() {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(FenRadius.micro)
     Surface(
         shape = shape,
         color = Fen.colors.expense.copy(alpha = if (Fen.colors.isDark) 0.18f else 0.10f),
@@ -313,7 +306,7 @@ private fun DuplicateBadge() {
 
 @Composable
 private fun BillCheckbox(checked: Boolean, onToggle: () -> Unit) {
-    val shape = RoundedCornerShape(7.dp)
+    val shape = RoundedCornerShape(FenRadius.chipInner)
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -353,49 +346,20 @@ private fun BatchFooter(
 ) {
     val enabled = selectedCount > 0
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(
+        FenButton(
+            text = "取消",
             onClick = onDismiss,
-            shape = RoundedCornerShape(16.dp),
-            color = Fen.colors.surface,
-            modifier = Modifier
-                .weight(1f)
-                .height(52.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = "取消",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Fen.colors.ink,
-                )
-            }
-        }
-        Surface(
+            tone = FenButtonTone.Secondary,
+            modifier = Modifier.weight(1f),
+            height = FenSize.action,
+        )
+        FenButton(
+            text = if (enabled) "保存 $selectedCount 笔" else "保存选中",
             onClick = onSave,
             enabled = enabled,
-            shape = RoundedCornerShape(16.dp),
-            color = if (enabled) Fen.colors.ink else Fen.colors.surfaceMuted,
-            modifier = Modifier
-                .weight(1.5f)
-                .height(52.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (enabled) {
-                        Icon(
-                            imageVector = FenIcons.Check,
-                            contentDescription = null,
-                            tint = Fen.colors.surface,
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Text(
-                        text = if (enabled) "保存 $selectedCount 笔" else "保存选中",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (enabled) Fen.colors.surface else Fen.colors.inkFaint,
-                    )
-                }
-            }
-        }
+            icon = if (enabled) FenIcons.Check else null,
+            modifier = Modifier.weight(1.5f),
+            height = FenSize.action,
+        )
     }
 }
