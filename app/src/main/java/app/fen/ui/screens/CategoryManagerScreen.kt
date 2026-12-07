@@ -3,7 +3,6 @@ package app.fen.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +45,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -61,6 +59,7 @@ import app.fen.ui.components.FenButton
 import app.fen.ui.components.FenButtonTone
 import app.fen.ui.components.FenCard
 import app.fen.ui.components.FenDialog
+import app.fen.ui.components.FenDragHandle
 import app.fen.ui.components.FenSheet
 import app.fen.ui.components.FenTextAction
 import app.fen.ui.components.FenTextTone
@@ -441,34 +440,17 @@ private fun DraggableCategoryRow(
                 .fillMaxWidth()
                 .weight(1f)
                 .clickable(onClick = onClick)
-                .padding(start = 6.dp, end = 10.dp),
+                .padding(start = 10.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .pointerInput(category.id) {
-                        detectDragGestures(
-                            onDragStart = { currentOnDragStart() },
-                            onDragEnd = { currentOnDragEnd() },
-                            onDragCancel = { currentOnDragEnd() },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                currentOnDrag(amount.y)
-                            },
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = FenIcons.DragIndicator,
-                    contentDescription = "拖动排序${category.name}",
-                    tint = if (dragging) Fen.colors.ink else Fen.colors.inkFaint,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Spacer(Modifier.width(2.dp))
+            FenDragHandle(
+                contentDescription = "拖动排序${category.name}",
+                onDragStart = { currentOnDragStart() },
+                onDrag = { amount -> currentOnDrag(amount) },
+                onDragEnd = { currentOnDragEnd() },
+                dragging = dragging,
+            )
+            Spacer(Modifier.width(8.dp))
             IconBadge(
                 icon = categoryIcon(category.icon),
                 color = Color(category.color),
@@ -498,7 +480,7 @@ private fun DraggableCategoryRow(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 92.dp)
+                    .padding(start = 106.dp)
                     .height(1.dp)
                     .background(Fen.colors.divider),
             )
