@@ -178,7 +178,12 @@ android {
             buildConfigField("String", "FEN_VARIANT", "\"dev.$devId\"")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             // 已有正式 keystore 时使用正式签名；本地没配置时沿用 debug keystore 便于自测。
             // CI 发布必须提供正式签名（FEN_REQUIRE_RELEASE_SIGNING=true）。
             signingConfig = if (hasReleaseSigning) {
