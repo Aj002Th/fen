@@ -123,8 +123,14 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
+      - name: Lint
+        run: ./gradlew :app:lintDebug --stacktrace
+
       - name: Assemble debug
         run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Assemble release (R8)
+        run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
