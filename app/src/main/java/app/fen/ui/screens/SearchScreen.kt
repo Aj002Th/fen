@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,14 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,10 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import app.fen.data.Category
 import app.fen.data.CategoryStyle
 import app.fen.data.Snapshot
 import app.fen.data.Tx
@@ -74,13 +67,12 @@ import app.fen.ui.theme.FenSpacing
 import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.label
+import app.fen.util.toLocalDate
 import app.fen.util.timeLabel
 import app.fen.ui.icons.FenIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 
@@ -417,7 +409,7 @@ fun SearchScreen(
                     val category = tx.categoryId?.let { categories[it] }
                     TransactionRow(
                         categoryName = category?.name ?: "未分类",
-                        subtitle = tx.occurredAt.toDate().label() + " " + tx.occurredAt.timeLabel(),
+                        subtitle = tx.occurredAt.toLocalDate().label() + " " + tx.occurredAt.timeLabel(),
                         icon = categoryIcon(category?.icon),
                         tint = Color(category?.color ?: CategoryStyle.neutral),
                         type = tx.type,
@@ -432,7 +424,7 @@ fun SearchScreen(
                 }
             }
         } else {
-            val groups = results.groupBy { it.occurredAt.toDate() }
+            val groups = results.groupBy { it.occurredAt.toLocalDate() }
                 .toSortedMap(compareByDescending { it })
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -636,8 +628,3 @@ private fun FilterChip(
         }
     }
 }
-
-
-private fun Long.toDate(): LocalDate =
-    Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
-

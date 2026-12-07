@@ -13,7 +13,6 @@ import app.fen.data.ledger.LedgerWriter
 import app.fen.data.ledger.UndoResult
 import app.fen.data.ledger.UpdateBatchCommit
 import app.fen.data.ledger.UpdateCategoriesCommit
-import app.fen.data.ledger.UpdateCategoryEntry
 import app.fen.data.ledger.UpdateCommit
 import app.fen.data.ledger.UpdateEntry
 import app.fen.data.ledger.WriteFailure

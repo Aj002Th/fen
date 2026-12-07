@@ -46,11 +46,8 @@ object FenAccent {
     val green = Color(0xFF17A467)
     val amber = Color(0xFFF2A93E)
     val purple = Color(0xFF8B6CF2)
-    val pink = Color(0xFFE05C9A)
     val cyan = Color(0xFF21B8C7)
     val gray = Color(0xFF7C8794)
-    val orange = Color(0xFFE07A3E)
-    val slate = Color(0xFF5C6B8A)
     val github = Color(0xFF24292F)
 
     // 导入来源品牌色

@@ -28,8 +28,6 @@ object FenSpacing {
     /** 有悬浮底栏时给列表的底部留白 */
     val screenBottomWithBar = 96.dp
     val sectionTop = 20.dp
-    val sectionGap = 8.dp
-    val cardPadding = 18.dp
     val rowHorizontal = 14.dp
     val rowVertical = 12.dp
     val gap = 8.dp
