@@ -108,6 +108,7 @@ import app.fen.ui.theme.FenTheme
 import app.fen.util.fenTapHaptic
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenAccent
+import app.fen.ui.theme.FenSize
 import app.fen.update.UpdateViewModel
 import app.fen.update.hasAvailableUpdate
 import app.fen.ui.components.FenCard
@@ -905,22 +906,34 @@ private fun FenContent(
 
 @Composable
 private fun FenPage(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Fen.colors.bg)) {
-        content()
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(Fen.colors.bg),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val contentWidth = minOf(maxWidth, FenSize.contentMaxWidth)
+        Box(Modifier.width(contentWidth).fillMaxHeight()) {
+            content()
+        }
     }
 }
 
 @Composable
 private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAdd: () -> Unit) {
     val view = LocalView.current
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        val barWidth = minOf(maxWidth, FenSize.contentMaxWidth)
+        Row(
+            modifier = Modifier
+                .width(barWidth)
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
             shape = RoundedCornerShape(FenRadius.sheet),
             color = Fen.colors.surface,
             modifier = Modifier.weight(1f),
@@ -1007,6 +1020,7 @@ private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAd
                 tint = Fen.colors.onInk,
                 modifier = Modifier.size(28.dp),
             )
+        }
         }
     }
 }

@@ -62,6 +62,7 @@
 见 `FenSpacing` / `FenSize`：
 
 - 页面水平内边距：`screenH = 20dp`
+- 大屏页面内容最大宽度：`contentMaxWidth = 720dp`，超过后居中，不把卡片拉满整块平板
 - 页面顶部：`screenTop = 10dp`
 - 页面底部：`screenBottom = 32dp`；有悬浮底栏时 `screenBottomWithBar = 96dp`
 - 分组间距：`sectionTop = 20dp`

@@ -43,4 +43,6 @@ object FenSize {
     val iconButton = 40.dp
     val iconBadge = 36.dp
     val iconBadgeLarge = 40.dp
+    /** 平板/折叠屏上页面内容的最大宽度。 */
+    val contentMaxWidth = 720.dp
 }
