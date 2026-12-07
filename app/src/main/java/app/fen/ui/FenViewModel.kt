@@ -89,9 +89,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         _autoPopupEnabled.value = enabled
     }
 
-    private val _hiddenSuggestions = MutableStateFlow(syncedPrefs.hiddenSuggestions())
-    val hiddenSuggestions: StateFlow<Set<String>> = _hiddenSuggestions.asStateFlow()
-
     private val _penalties = MutableStateFlow(syncedPrefs.penalties())
     val suggestionPenalties: StateFlow<Map<String, Int>> = _penalties.asStateFlow()
 
@@ -124,12 +121,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
     fun setThemeMode(mode: Int) {
         syncedPrefs.setThemeMode(mode)
         _themeMode.value = mode
-        syncEngine.onLocalChange()
-    }
-
-    fun hideSuggestion(categoryId: String) {
-        syncedPrefs.hideSuggestion(categoryId)
-        _hiddenSuggestions.value = syncedPrefs.hiddenSuggestions()
         syncEngine.onLocalChange()
     }
 
@@ -439,7 +430,6 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
     /** 同步把设置写回本机后，把界面上的状态重新读一遍。 */
     fun reloadSyncedSettings() {
         _themeMode.value = syncedPrefs.themeMode()
-        _hiddenSuggestions.value = syncedPrefs.hiddenSuggestions()
         _penalties.value = syncedPrefs.penalties()
         _statsBoardConfig.value = syncedPrefs.statsBoardConfig()
     }
