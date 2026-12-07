@@ -255,13 +255,13 @@ private fun RangeCalendarGrid(
     val firstDay = month.atDay(1)
     val leading = (firstDay.dayOfWeek.value + 6) % 7
     val days = month.lengthOfMonth()
-    val rows = (leading + days + 6) / 7
     val today = LocalDate.now()
     val activeText = Fen.colors.onInk
 
+    // 固定 6 行：不同月份 5/6 行会让底部弹层高度变化，整块内容上下跳。
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        repeat(rows) { row ->
-            Row(Modifier.fillMaxWidth()) {
+        repeat(6) { row ->
+            Row(Modifier.fillMaxWidth().height(40.dp)) {
                 repeat(7) { col ->
                     val index = row * 7 + col
                     val dayNumber = index - leading + 1
