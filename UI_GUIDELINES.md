@@ -205,7 +205,7 @@ FenState(
 - `FenTextField`：统一输入框，field 14dp 圆角；备份、导入、MCP 等表单不再直接用 Material `OutlinedTextField`
 - `DayHeader` / `TransactionRow`
 - `FenSwitch`
-- `FenDragHandle`：可排序列表统一使用，40dp 圆形底 + DragIndicator
+- `FenDragHandle`：可排序列表统一使用，36dp 无底色 + DragIndicator
 - `FenState` / `EmptyState`（空态、错误、完成）
 - `StatsCard` / `MetricTile` / `DonutLegend`
 - `RowDivider(startInset = 64.dp)`：设置行；`70.dp`：交易行

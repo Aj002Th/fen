@@ -280,7 +280,7 @@ private fun DraggableSectionRow(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 58.dp)
+                    .padding(start = 54.dp)
                     .height(1.dp)
                     .background(Fen.colors.divider),
             )
