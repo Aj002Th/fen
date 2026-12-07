@@ -58,6 +58,12 @@ gradlew.bat :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
 ```
 
+运行 Compose 组件测试（需要已启动的模拟器或真机）：
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
 界面规范见 [UI_GUIDELINES.md](UI_GUIDELINES.md)：颜色、圆角、间距、组件与交互都以那份文档为准。
 
 ## 分支与发布
