@@ -246,16 +246,20 @@ private fun FenContent(
     LaunchedEffect(smartImportState) {
         when (val current = smartImportState) {
             is ImageImportState.Error -> {
-                android.util.Log.w("SmartImport", "state error=${current.message}")
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.w("SmartImport", "state error=${current.message}")
+                }
                 Toast.makeText(context, current.message, Toast.LENGTH_SHORT).show()
                 smartImport.consume()
             }
 
             is ImageImportState.Ready -> {
-                android.util.Log.d(
-                    "SmartImport",
-                    "ready amount=${current.bill.amountMinor} merchant=${current.bill.merchant}",
-                )
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.d(
+                        "SmartImport",
+                        "ready amount=${current.bill.amountMinor} merchant=${current.bill.merchant}",
+                    )
+                }
                 batchItems = emptyList()
                 batchSelected = emptySet()
                 batchEditIndex = null
@@ -337,7 +341,9 @@ private fun FenContent(
 
     BackHandler(enabled = draftBill != null) {
         val age = System.currentTimeMillis() - draftOpenedAt
-        android.util.Log.d("SmartImport", "back draftAge=$age")
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d("SmartImport", "back draftAge=$age")
+        }
         // 相册/分享返回时可能补发一次 BACK，刚打开时忽略，避免把 draft 立刻清掉。
         if (age >= 800) {
             dismissDraft()
