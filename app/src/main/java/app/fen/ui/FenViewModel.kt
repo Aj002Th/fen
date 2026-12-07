@@ -74,6 +74,7 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
     private val syncEngine = fenApp.syncEngine
     private val autoMap = fenApp.autoMap
     val snapshot: StateFlow<Snapshot> = repository.snapshot
+    val ready: StateFlow<Boolean> = repository.ready
 
     private val _month = MutableStateFlow(YearMonth.now())
     val month: StateFlow<YearMonth> = _month.asStateFlow()
@@ -265,6 +266,14 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         StatsMode.ALL, StatsMode.RANGE -> date
     }
 
+    private fun write(block: () -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching(block).onFailure { error ->
+                _message.value = error.message ?: "保存失败"
+            }
+        }
+    }
+
     fun addTransaction(
         type: TxType,
         amountMinor: Long,
@@ -272,13 +281,16 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         note: String,
         dateTime: LocalDateTime,
     ) {
-        repository.addTransaction(
-            type = type,
-            amountMinor = amountMinor,
-            categoryId = categoryId,
-            note = note,
-            occurredAt = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-        )
+        val occurredAt = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        write {
+            repository.addTransaction(
+                type = type,
+                amountMinor = amountMinor,
+                categoryId = categoryId,
+                note = note,
+                occurredAt = occurredAt,
+            )
+        }
     }
 
     fun addTransactionAt(
@@ -288,48 +300,52 @@ class FenViewModel(app: Application) : AndroidViewModel(app) {
         note: String,
         occurredAtMillis: Long,
     ) {
-        repository.addTransaction(
-            type = type,
-            amountMinor = amountMinor,
-            categoryId = categoryId,
-            note = note,
-            occurredAt = occurredAtMillis,
-        )
+        write {
+            repository.addTransaction(
+                type = type,
+                amountMinor = amountMinor,
+                categoryId = categoryId,
+                note = note,
+                occurredAt = occurredAtMillis,
+            )
+        }
     }
 
     fun rememberMerchant(merchant: String, type: TxType, categoryId: String) {
         if (merchant.isBlank() || categoryId.isBlank()) return
         val key = MerchantKey.of(merchant, type)
         if (key.isBlank()) return
-        autoMap.upsert(key, categoryId)
+        write { autoMap.upsert(key, categoryId) }
     }
 
-    fun updateTransaction(tx: Tx) = repository.updateTransaction(tx)
+    fun updateTransaction(tx: Tx) = write { repository.updateTransaction(tx) }
 
-    fun delete(tx: Tx) = repository.deleteTransaction(tx.id)
+    fun delete(tx: Tx) = write { repository.deleteTransaction(tx.id) }
 
     fun addCategory(name: String, type: TxType, icon: String, color: Long) =
-        repository.addCategory(name, type, icon, color)
+        write { repository.addCategory(name, type, icon, color) }
 
-    fun updateCategory(category: app.fen.data.Category) = repository.updateCategory(category)
+    fun updateCategory(category: app.fen.data.Category) =
+        write { repository.updateCategory(category) }
 
     fun reorderCategories(type: TxType, orderedIds: List<String>) =
-        repository.reorderCategories(type, orderedIds)
+        write { repository.reorderCategories(type, orderedIds) }
 
-    fun deleteCategory(category: app.fen.data.Category) = repository.deleteCategory(category.id)
+    fun deleteCategory(category: app.fen.data.Category) =
+        write { repository.deleteCategory(category.id) }
 
     fun mergeCategory(from: app.fen.data.Category, into: app.fen.data.Category) =
-        repository.mergeCategory(from.id, into.id)
+        write { repository.mergeCategory(from.id, into.id) }
 
     fun deleteCategoryWithTransactions(category: app.fen.data.Category) =
-        repository.deleteCategoryWithTransactions(category.id)
+        write { repository.deleteCategoryWithTransactions(category.id) }
 
     fun seedDemoData(count: Int = 400) {
-        repository.seedDemoData(count)
+        write { repository.seedDemoData(count) }
     }
 
     fun clearTransactions() {
-        repository.clearTransactions()
+        write { repository.clearTransactions() }
     }
 
     /* ------------------------------ 云端同步 ------------------------------ */

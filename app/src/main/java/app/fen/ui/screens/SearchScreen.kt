@@ -76,6 +76,9 @@ import app.fen.util.formatMoney
 import app.fen.util.label
 import app.fen.util.timeLabel
 import app.fen.ui.icons.FenIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -146,7 +149,18 @@ fun SearchScreen(
         }
     }
 
-    val results = remember(snapshot.transactions, query, typeFilter, timeFilter, amountFilter, sortFilter) {
+    val resultsState = remember { mutableStateOf<List<Tx>>(emptyList()) }
+    val results = resultsState.value
+    LaunchedEffect(
+        snapshot.transactions,
+        categories,
+        query,
+        typeFilter,
+        timeFilter,
+        amountFilter,
+        sortFilter,
+    ) {
+        if (query.isNotBlank()) delay(120)
         val now = System.currentTimeMillis()
         val startOfMonth = YearMonth.now().atDay(1)
             .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -177,11 +191,13 @@ fun SearchScreen(
             },
         )
 
-        snapshot.transactions.query(
-            filter = filter,
-            categories = categories,
-            sort = if (sortFilter == SortFilter.AMOUNT) Sort.AMOUNT_DESC else Sort.TIME_DESC,
-        )
+        resultsState.value = withContext(Dispatchers.Default) {
+            snapshot.transactions.query(
+                filter = filter,
+                categories = categories,
+                sort = if (sortFilter == SortFilter.AMOUNT) Sort.AMOUNT_DESC else Sort.TIME_DESC,
+            )
+        }
     }
 
     val expense = results.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
