@@ -33,6 +33,10 @@ import app.fen.autobook.trigger.AutoPopupState
 import app.fen.data.AppPrefs
 import app.fen.ui.overlay.QuickBookkeepingOverlay
 import app.fen.ui.theme.FenTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * 用系统悬浮窗承载 Compose 记账表单，不打开 Fen 的 Activity。
@@ -48,6 +52,7 @@ class BookkeepingOverlayService : Service() {
     private var pageWindowId: Int = -1
     private var pageAmountTokens: Set<String> = emptySet()
     private val closeRequest = MutableStateFlow(0)
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
@@ -134,13 +139,15 @@ class BookkeepingOverlayService : Service() {
                             dismissOverlay()
                         },
                         onSave = { type, amountMinor, categoryId, note, occurredAt ->
-                            repository.addTransaction(
-                                type = type,
-                                amountMinor = amountMinor,
-                                categoryId = categoryId,
-                                note = note,
-                                occurredAt = occurredAt,
-                            )
+                            saveScope.launch {
+                                repository.addTransaction(
+                                    type = type,
+                                    amountMinor = amountMinor,
+                                    categoryId = categoryId,
+                                    note = note,
+                                    occurredAt = occurredAt,
+                                )
+                            }
                             AutoPopupState.markSaved(
                                 packageName = pagePackage,
                                 windowId = pageWindowId,

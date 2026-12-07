@@ -40,16 +40,31 @@ class FenRepository(
     private val db: FenDb,
     private val autoMap: AutoMapStore,
     private val onLocalChange: () -> Unit = {},
+    loadOnCreate: Boolean = true,
 ) : LedgerReader, LedgerWriter {
 
     private val writeLock = Any()
-    private val _snapshot = MutableStateFlow(load())
+    private val _snapshot = MutableStateFlow(Snapshot())
+    private val _ready = MutableStateFlow(false)
+    private val loaded = java.util.concurrent.CountDownLatch(1)
     val snapshot: StateFlow<Snapshot> = _snapshot.asStateFlow()
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
-    override fun readSnapshot(): Snapshot = snapshot.value
+    init {
+        if (loadOnCreate) refresh()
+    }
+
+    override fun readSnapshot(): Snapshot {
+        loaded.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        return snapshot.value
+    }
 
     fun refresh() {
-        _snapshot.value = load()
+        synchronized(writeLock) {
+            _snapshot.value = load()
+            _ready.value = true
+            loaded.countDown()
+        }
     }
 
     private fun load(): Snapshot = Snapshot(
@@ -63,6 +78,20 @@ class FenRepository(
         refresh()
     }
 
+    /** UI 写入的增量更新：不重新读整库，只把变化合并进当前快照。 */
+    private fun afterWriteDelta(update: (Snapshot) -> Snapshot) {
+        onLocalChange()
+        if (!_ready.value) {
+            refresh()
+            return
+        }
+        _snapshot.value = update(_snapshot.value)
+    }
+
+    private fun List<Tx>.orderedTransactions(): List<Tx> = sortedByDescending { it.occurredAt }
+
+    private fun List<Category>.orderedCategories(): List<Category> = sortedBy { it.sortOrder }
+
     fun addTransaction(
         type: TxType,
         amountMinor: Long,
@@ -70,55 +99,77 @@ class FenRepository(
         note: String,
         occurredAt: Long,
     ) {
+        val tx = Tx(
+            id = UUID.randomUUID().toString(),
+            type = type,
+            amount = amountMinor,
+            categoryId = categoryId,
+            note = note.trim(),
+            occurredAt = occurredAt,
+        )
         synchronized(writeLock) {
-            db.insertTx(
-                Tx(
-                    id = UUID.randomUUID().toString(),
-                    type = type,
-                    amount = amountMinor,
-                    categoryId = categoryId,
-                    note = note.trim(),
-                    occurredAt = occurredAt,
+            db.insertTx(tx)
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    transactions = (snapshot.transactions + tx).orderedTransactions(),
                 )
-            )
-            afterWrite()
+            }
         }
     }
 
     fun updateTransaction(tx: Tx) {
         synchronized(writeLock) {
             db.updateTx(tx)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                val exists = snapshot.transactions.any { it.id == tx.id }
+                snapshot.copy(
+                    transactions = (
+                        if (exists) snapshot.transactions.map { if (it.id == tx.id) tx else it }
+                        else snapshot.transactions + tx
+                    ).orderedTransactions(),
+                )
+            }
         }
     }
 
     fun deleteTransaction(id: String) {
         synchronized(writeLock) {
             db.deleteTx(id)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(transactions = snapshot.transactions.filterNot { it.id == id })
+            }
         }
     }
 
     fun addCategory(name: String, type: TxType, icon: String, color: Long) {
+        val category = Category(
+            id = UUID.randomUUID().toString(),
+            name = name.trim(),
+            type = type,
+            icon = icon,
+            color = color,
+            sortOrder = db.nextCategoryOrder(),
+        )
         synchronized(writeLock) {
-            db.insertCategory(
-                Category(
-                    id = UUID.randomUUID().toString(),
-                    name = name.trim(),
-                    type = type,
-                    icon = icon,
-                    color = color,
-                    sortOrder = db.nextCategoryOrder(),
+            db.insertCategory(category)
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = (snapshot.categories + category).orderedCategories(),
                 )
-            )
-            afterWrite()
+            }
         }
     }
 
     fun updateCategory(category: Category) {
         synchronized(writeLock) {
             db.updateCategory(category)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = snapshot.categories
+                        .map { if (it.id == category.id) category else it }
+                        .orderedCategories(),
+                )
+            }
         }
     }
 
@@ -126,7 +177,20 @@ class FenRepository(
     fun reorderCategories(type: TxType, orderedIds: List<String>) {
         synchronized(writeLock) {
             db.reorderCategories(type, orderedIds)
-            afterWrite()
+            val order = orderedIds.withIndex().associate { (index, id) -> id to index }
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = snapshot.categories
+                        .map { category ->
+                            if (category.type == type) {
+                                category.copy(sortOrder = order[category.id] ?: category.sortOrder)
+                            } else {
+                                category
+                            }
+                        }
+                        .orderedCategories(),
+                )
+            }
         }
     }
 
@@ -134,7 +198,9 @@ class FenRepository(
         synchronized(writeLock) {
             autoMap.deleteForCategory(id)
             db.deleteCategory(id)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(categories = snapshot.categories.filterNot { it.id == id })
+            }
         }
     }
 
@@ -144,7 +210,14 @@ class FenRepository(
             db.reassignCategory(fromId, intoId)
             autoMap.updateCategory(fromId, intoId)
             db.deleteCategory(fromId)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = snapshot.categories.filterNot { it.id == fromId },
+                    transactions = snapshot.transactions
+                        .map { if (it.categoryId == fromId) it.copy(categoryId = intoId) else it }
+                        .orderedTransactions(),
+                )
+            }
         }
     }
 
@@ -153,7 +226,12 @@ class FenRepository(
         synchronized(writeLock) {
             autoMap.deleteForCategory(id)
             db.deleteCategoryWithTransactions(id)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = snapshot.categories.filterNot { it.id == id },
+                    transactions = snapshot.transactions.filterNot { it.categoryId == id },
+                )
+            }
         }
     }
 
@@ -164,7 +242,12 @@ class FenRepository(
         if (plan.transactions.isEmpty()) return
         synchronized(writeLock) {
             db.insertImport(plan.newCategories, plan.transactions, batch)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = (snapshot.categories + plan.newCategories).orderedCategories(),
+                    transactions = (snapshot.transactions + plan.transactions).orderedTransactions(),
+                )
+            }
         }
     }
 
@@ -172,7 +255,12 @@ class FenRepository(
     fun restoreBackup(backup: FenBackup) {
         synchronized(writeLock) {
             db.replaceAll(backup.categories, backup.transactions)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = backup.categories.orderedCategories(),
+                    transactions = backup.transactions.orderedTransactions(),
+                )
+            }
         }
     }
 
@@ -186,7 +274,11 @@ class FenRepository(
     fun deleteImportBatch(id: String) {
         synchronized(writeLock) {
             db.deleteImportBatch(id)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    transactions = snapshot.transactions.filterNot { it.importBatch == id },
+                )
+            }
         }
     }
 
@@ -204,7 +296,9 @@ class FenRepository(
     fun clearTransactions() {
         synchronized(writeLock) {
             db.clearTransactions()
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(transactions = emptyList())
+            }
         }
     }
 

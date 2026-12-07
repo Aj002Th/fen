@@ -191,13 +191,40 @@ fun FenRoot(
     viewModel: FenViewModel = viewModel(),
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val ready by viewModel.ready.collectAsStateWithLifecycle()
     val darkTheme = when (themeMode) {
         1 -> false
         2 -> true
         else -> isSystemInDarkTheme()
     }
     FenTheme(darkTheme = darkTheme) {
-        FenContent(viewModel, openMcpRequest, onMcpOpened)
+        if (ready) {
+            FenContent(viewModel, openMcpRequest, onMcpOpened)
+        } else {
+            FenLoading()
+        }
+    }
+}
+
+@Composable
+private fun FenLoading() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Fen.colors.bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                color = Fen.colors.ink,
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "正在打开账本…",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Fen.colors.inkSoft,
+            )
+        }
     }
 }
 
