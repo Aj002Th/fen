@@ -205,6 +205,7 @@ FenState(
 - `FenTextField`：统一输入框，field 14dp 圆角；备份、导入、MCP 等表单不再直接用 Material `OutlinedTextField`
 - `DayHeader` / `TransactionRow`
 - `FenSwitch`
+- `FenDragHandle`：可排序列表统一使用，40dp 圆形底 + DragIndicator
 - `FenState` / `EmptyState`（空态、错误、完成）
 - `StatsCard` / `MetricTile` / `DonutLegend`
 - `RowDivider(startInset = 64.dp)`：设置行；`70.dp`：交易行
@@ -246,6 +247,7 @@ LazyColumn(
 - **全局动作**：两个根页右上角都放「搜索 + 设置」，不要只在一页提供。
 - **交易行**：明细和搜索结果统一「点按编辑、长按删除」；不可点的行不要放箭头。
 - **长按**：只用于交易行删除，其它列表不新增长按隐藏操作。
+- **拖动排序**：分类管理、统计看板等可排序列表统一用 `FenDragHandle`，不要各页自己画抓手。
 - **空态动作**：能直接下一步的空态必须带动作，例如「记一笔」「清除筛选」「去导入」。
 - **删除/清空/重置/关闭同步**：必须二次确认；不可逆操作 `destructive = true`；文案写清后果。
 - **底部弹层**：选择类用 `FenSheet`；多选用 `FenChip`；单选可用 `FenRow(showChevron = false) + Check`。
