@@ -25,15 +25,6 @@ class SyncedPrefs(context: Context, private val prefs: AppPrefs) {
         touch(KEY_THEME)
     }
 
-    fun hiddenSuggestions(): Set<String> = prefs.hiddenSuggestions
-
-    fun hideSuggestion(categoryId: String) {
-        val current = prefs.hiddenSuggestions
-        if (categoryId in current) return
-        prefs.hiddenSuggestions = current + categoryId
-        touch(HIDDEN_PREFIX + categoryId)
-    }
-
     fun penalties(): Map<String, Int> = prefs.suggestionPenalties
 
     fun penalizeSuggestion(categoryId: String) {
@@ -60,7 +51,6 @@ class SyncedPrefs(context: Context, private val prefs: AppPrefs) {
         add(setting(KEY_STATS_HIDDEN, prefs.statsHiddenSections.joinToString(",")))
         add(setting(KEY_STATS_RANKING, prefs.statsRankingLimit.toString()))
         add(setting(KEY_STATS_SUMMARY, prefs.statsSummaryShowEmpty.toString()))
-        prefs.hiddenSuggestions.forEach { add(setting(HIDDEN_PREFIX + it, "true")) }
         prefs.suggestionPenalties.forEach { (id, count) ->
             add(setting(PENALTY_PREFIX + id, count.toString()))
         }
@@ -73,7 +63,6 @@ class SyncedPrefs(context: Context, private val prefs: AppPrefs) {
         var hiddenSections: Set<String>? = null
         var ranking: Int? = null
         var summary: Boolean? = null
-        val hiddenSuggestions = prefs.hiddenSuggestions.toMutableSet()
         val penalties = prefs.suggestionPenalties.toMutableMap()
 
         settings.forEach { item ->
@@ -83,12 +72,6 @@ class SyncedPrefs(context: Context, private val prefs: AppPrefs) {
                 item.key == KEY_STATS_HIDDEN -> hiddenSections = split(item.value).toSet()
                 item.key == KEY_STATS_RANKING -> item.value.toIntOrNull()?.let { ranking = it }
                 item.key == KEY_STATS_SUMMARY -> item.value.toBooleanStrictOrNull()?.let { summary = it }
-                item.key.startsWith(HIDDEN_PREFIX) -> {
-                    val id = item.key.removePrefix(HIDDEN_PREFIX)
-                    if (id.isNotBlank()) {
-                        if (item.value == "true") hiddenSuggestions += id else hiddenSuggestions -= id
-                    }
-                }
                 item.key.startsWith(PENALTY_PREFIX) -> {
                     val id = item.key.removePrefix(PENALTY_PREFIX)
                     val count = item.value.toIntOrNull()
@@ -102,7 +85,6 @@ class SyncedPrefs(context: Context, private val prefs: AppPrefs) {
         hiddenSections?.let { prefs.statsHiddenSections = it }
         ranking?.let { prefs.statsRankingLimit = it }
         summary?.let { prefs.statsSummaryShowEmpty = it }
-        prefs.hiddenSuggestions = hiddenSuggestions
         prefs.suggestionPenalties = penalties
 
         settings.forEach { item ->
@@ -141,7 +123,6 @@ class SyncedPrefs(context: Context, private val prefs: AppPrefs) {
         const val KEY_STATS_HIDDEN = "statsHiddenSections"
         const val KEY_STATS_RANKING = "statsRankingLimit"
         const val KEY_STATS_SUMMARY = "statsSummaryShowEmpty"
-        const val HIDDEN_PREFIX = "hiddenSuggestion:"
         const val PENALTY_PREFIX = "suggestionPenalty:"
     }
 }

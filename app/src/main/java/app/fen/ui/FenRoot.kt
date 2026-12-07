@@ -51,8 +51,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,8 +84,7 @@ import app.fen.autobook.capture.BatchSelection
 import app.fen.autobook.capture.ImageImportState
 import app.fen.autobook.classify.DuplicateDetector
 import app.fen.autobook.model.ParsedBill
-import app.fen.autobook.ui.BatchConfirmSheet
-import app.fen.data.Tx
+import app.fen.ui.components.BatchConfirmSheet
 import app.fen.data.TxType
 import app.fen.ui.screens.AddTransactionScreen
 import app.fen.ui.screens.AboutScreen
@@ -123,6 +125,29 @@ private data class DraftSave(
     val categoryId: String?,
     val note: String,
     val occurredAt: Long,
+)
+
+private val DraftSaveSaver: Saver<DraftSave?, ArrayList<Any>> = Saver(
+    save = { save ->
+        if (save == null) arrayListOf()
+        else arrayListOf(
+            save.type.name,
+            save.amountMinor,
+            save.categoryId ?: "",
+            save.note,
+            save.occurredAt,
+        )
+    },
+    restore = { values ->
+        if (values.isEmpty()) null
+        else DraftSave(
+            type = TxType.valueOf(values[0] as String),
+            amountMinor = values[1] as Long,
+            categoryId = (values[2] as String).takeIf { it.isNotEmpty() },
+            note = values[3] as String,
+            occurredAt = values[4] as Long,
+        )
+    },
 )
 
 private fun tabIndex(entry: NavBackStackEntry?): Int? = when (entry?.destination?.route) {
@@ -189,7 +214,6 @@ private fun FenContent(
     val month by viewModel.month.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val autoPopupEnabled by viewModel.autoPopupEnabled.collectAsStateWithLifecycle()
-    val hiddenSuggestions by viewModel.hiddenSuggestions.collectAsStateWithLifecycle()
     val penalties by viewModel.suggestionPenalties.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val statsMode by viewModel.statsMode.collectAsStateWithLifecycle()
@@ -219,16 +243,27 @@ private fun FenContent(
             onMcpOpened()
         }
     }
-    var showAdd by remember { mutableStateOf(false) }
-    var editingTx by remember { mutableStateOf<Tx?>(null) }
-    var draftBill by remember { mutableStateOf<ParsedBill?>(null) }
-    var draftOpenedAt by remember { mutableStateOf(0L) }
-    var batchItems by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
-    var batchSelected by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    var batchEditIndex by remember { mutableStateOf<Int?>(null) }
-    var pendingDraftSave by remember { mutableStateOf<DraftSave?>(null) }
-    var showDuplicateDialog by remember { mutableStateOf(false) }
-    var devUnlocked by remember { mutableStateOf(false) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var editingTxId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingTx = remember(snapshot.transactions, editingTxId) {
+        editingTxId?.let { id -> snapshot.transactions.firstOrNull { it.id == id } }
+    }
+    var draftBill by rememberSaveable(stateSaver = ParsedBillSaver) {
+        mutableStateOf<ParsedBill?>(null)
+    }
+    var draftOpenedAt by rememberSaveable { mutableLongStateOf(0L) }
+    var batchItems by rememberSaveable(stateSaver = BatchItemsSaver) {
+        mutableStateOf(emptyList<BatchItem>())
+    }
+    var batchSelected by rememberSaveable(stateSaver = BatchSelectedSaver) {
+        mutableStateOf<Set<Int>>(emptySet())
+    }
+    var batchEditIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var pendingDraftSave by rememberSaveable(stateSaver = DraftSaveSaver) {
+        mutableStateOf<DraftSave?>(null)
+    }
+    var showDuplicateDialog by rememberSaveable { mutableStateOf(false) }
+    var devUnlocked by rememberSaveable { mutableStateOf(false) }
     val addOffset = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val smartImport = remember(context) { (context.applicationContext as FenApp).imageImport }
@@ -246,16 +281,20 @@ private fun FenContent(
     LaunchedEffect(smartImportState) {
         when (val current = smartImportState) {
             is ImageImportState.Error -> {
-                android.util.Log.w("SmartImport", "state error=${current.message}")
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.w("SmartImport", "state error=${current.message}")
+                }
                 Toast.makeText(context, current.message, Toast.LENGTH_SHORT).show()
                 smartImport.consume()
             }
 
             is ImageImportState.Ready -> {
-                android.util.Log.d(
-                    "SmartImport",
-                    "ready amount=${current.bill.amountMinor} merchant=${current.bill.merchant}",
-                )
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.d(
+                        "SmartImport",
+                        "ready amount=${current.bill.amountMinor} merchant=${current.bill.merchant}",
+                    )
+                }
                 batchItems = emptyList()
                 batchSelected = emptySet()
                 batchEditIndex = null
@@ -324,6 +363,7 @@ private fun FenContent(
     suspend fun dismissAdd() {
         addOffset.animateTo(1f, fenFloat)
         showAdd = false
+        editingTxId = null
     }
 
     PredictiveBackHandler(enabled = showAdd) { progress ->
@@ -337,7 +377,9 @@ private fun FenContent(
 
     BackHandler(enabled = draftBill != null) {
         val age = System.currentTimeMillis() - draftOpenedAt
-        android.util.Log.d("SmartImport", "back draftAge=$age")
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d("SmartImport", "back draftAge=$age")
+        }
         // 相册/分享返回时可能补发一次 BACK，刚打开时忽略，避免把 draft 立刻清掉。
         if (age >= 800) {
             dismissDraft()
@@ -393,7 +435,7 @@ private fun FenContent(
                             }
                         },
                         onAdd = {
-                            editingTx = null
+                            editingTxId = null
                             showAdd = true
                         },                    )
                 }
@@ -430,13 +472,13 @@ private fun FenContent(
                             onToday = { viewModel.jumpTo(java.time.YearMonth.now()) },
                             onDelete = viewModel::delete,
                             onEdit = { tx ->
-                                editingTx = tx
+                                editingTxId = tx.id
                                 showAdd = true
                             },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenSettings = { navController.navigate("settings") },
                             onAdd = {
-                                editingTx = null
+                                editingTxId = null
                                 showAdd = true
                             },
                         )
@@ -507,7 +549,7 @@ private fun FenContent(
                             onClearHistory = viewModel::clearSearchHistory,
                             onBack = { navController.popBackStack() },
                             onEdit = { tx ->
-                                editingTx = tx
+                                editingTxId = tx.id
                                 showAdd = true
                             },
                             onDelete = viewModel::delete,
@@ -781,8 +823,7 @@ private fun FenContent(
             )
         }
 
-        val readyBatch = smartImportState as? ImageImportState.ReadyBatch
-        if (readyBatch != null && batchEditIndex == null && batchItems.isNotEmpty()) {
+        if (batchEditIndex == null && batchItems.isNotEmpty()) {
             BatchConfirmSheet(
                 items = batchItems,
                 categories = snapshot.categories,

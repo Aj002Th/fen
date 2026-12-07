@@ -4,7 +4,7 @@
 
 - 改任何 Compose UI 前先读 `UI_GUIDELINES.md`；它是颜色、圆角、间距、组件和交互的唯一事实来源。
 - 只使用 `Fen.colors` / `FenAccent` / `FenRadius` / `FenSpacing` / `FenSize` 和 `ui/components` 下的组件。
-- 禁止裸 `Color(0x...)`、`Color.White/Black`、裸数字 `RoundedCornerShape`、Material `AlertDialog`、直接 `ModalBottomSheet`、Material `Button/TextButton`。
+- 禁止裸 `Color(0x...)`、`Color.White/Black`、裸数字 `RoundedCornerShape`、Material `AlertDialog`、直接 `ModalBottomSheet`、Material `Button/TextButton`/`Checkbox`/`OutlinedTextField`。
 - 页面水平内边距 20dp；标准卡 22dp；小列表卡 16dp；弹层/对话框 28dp。
 - 主按钮 ink 底 + `onInk`；危险确认 expense 底；`link` 只用于文字/链接。
 - 金额和数字用 `.money()`。

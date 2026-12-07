@@ -161,10 +161,13 @@ class PaymentAccessibilityService : AccessibilityService() {
             logPage(page, windowId, eventType, excluded, matchedRule, suppression)
         }
         if (suppression != null) {
-            Log.i(
-                TAG,
-                "suppressed pkg=$packageName win=$windowId reason=$suppression amounts=$amountTokens",
-            )
+            if (BuildConfig.DEBUG) {
+                Log.i(
+                    TAG,
+                    "suppressed pkg=$packageName win=$windowId reason=$suppression " +
+                        "amounts=$amountTokens",
+                )
+            }
             return
         }
 
