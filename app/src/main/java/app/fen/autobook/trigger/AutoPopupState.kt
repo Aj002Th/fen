@@ -66,14 +66,6 @@ object AutoPopupState {
         savedAmounts = amountTokens.ifEmpty { shownAmounts }
     }
 
-    fun isSuppressed(
-        packageName: String,
-        windowId: Int,
-        pageKey: String,
-        amountTokens: Set<String> = emptySet(),
-        now: Long = System.currentTimeMillis(),
-    ): Boolean = suppressionReason(packageName, windowId, pageKey, amountTokens, now) != null
-
     fun suppressionReason(
         packageName: String,
         windowId: Int,

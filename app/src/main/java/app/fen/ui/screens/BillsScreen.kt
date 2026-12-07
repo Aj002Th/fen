@@ -29,12 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fen.data.CategoryStyle
 import app.fen.data.Snapshot
 import app.fen.data.Tx
-import app.fen.data.TxType
 import app.fen.data.groupByDay
 import app.fen.data.inMonth
 import app.fen.data.totals
@@ -58,7 +56,6 @@ import app.fen.util.formatMoney
 import app.fen.util.label
 import app.fen.util.timeLabel
 import app.fen.ui.icons.FenIcons
-import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable

@@ -50,7 +50,7 @@ import app.fen.data.StatsSection
 import app.fen.data.TxType
 import app.fen.data.buildStats
 import app.fen.data.statsPeriod
-import app.fen.data.toDate
+import app.fen.util.toLocalDate
 import app.fen.ui.components.AmountText
 import app.fen.ui.components.CategoryDonut
 import app.fen.ui.components.CircleAction
@@ -111,7 +111,7 @@ fun StatsScreen(
 
     val today = remember { LocalDate.now() }
     val earliest = remember(snapshot.transactions) {
-        snapshot.transactions.minOfOrNull { it.occurredAt.toDate() }
+        snapshot.transactions.minOfOrNull { it.occurredAt.toLocalDate() }
     }
     val period = remember(statsMode, statsAnchor, customRange, earliest, today) {
         statsPeriod(

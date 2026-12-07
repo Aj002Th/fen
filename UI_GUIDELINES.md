@@ -32,7 +32,7 @@
 固定语义色通过 `FenAccent` 获取，不随主题变化：分类、功能图标、来源品牌。
 
 - 图标蓝用 `FenAccent.blue`（#3E8BF2），**不要**用 `link` 当图标底色。
-- 分类/品牌色：`FenAccent.red / blue / green / amber / purple / pink / cyan / gray / orange / slate`。
+- 分类/品牌色：`FenAccent.red / blue / green / amber / purple / cyan / gray`。
 - 在任意彩色底上放文字或图标时，用 `readableOn(color)`，不要硬编码白字。
 
 金额颜色：
@@ -66,7 +66,6 @@
 - 页面顶部：`screenTop = 10dp`
 - 页面底部：`screenBottom = 32dp`；有悬浮底栏时 `screenBottomWithBar = 96dp`
 - 分组间距：`sectionTop = 20dp`
-- 卡片内边距：`cardPadding = 18dp`
 - 设置行：水平 14dp、垂直 12dp
 - 主按钮高：52dp；紧凑按钮 50dp；圆形图标按钮 40dp；图标底 36/40dp
 - 行内图标 18–20dp；返回箭头 40dp 圆钮
