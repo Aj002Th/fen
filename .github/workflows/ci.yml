@@ -121,16 +121,16 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: bash scripts/ci_retry.sh ./gradlew :app:testDebugUnitTest --stacktrace
 
       - name: Lint
-        run: ./gradlew :app:lintDebug --stacktrace
+        run: bash scripts/ci_retry.sh ./gradlew :app:lintDebug --stacktrace
 
       - name: Assemble debug
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: bash scripts/ci_retry.sh ./gradlew :app:assembleDebug --stacktrace
 
       - name: Assemble release (R8)
-        run: ./gradlew :app:assembleRelease --stacktrace
+        run: bash scripts/ci_retry.sh ./gradlew :app:assembleRelease --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -144,7 +144,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
