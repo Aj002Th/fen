@@ -115,6 +115,9 @@ jobs:
       - name: Set up Gradle
         if: steps.check.outputs.exists == 'false'
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # v6 默认在非默认分支上只读；dev 需要写缓存，避免每次重下大依赖
+          cache-read-only: false
 
       - name: Decode keystore
         if: steps.check.outputs.exists == 'false'
