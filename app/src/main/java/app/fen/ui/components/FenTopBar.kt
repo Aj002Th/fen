@@ -17,10 +17,6 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenSpacing
 import app.fen.ui.icons.FenIcons
 
-/**
- * 二级页面统一页头：圆形返回 + 标题 + 右侧动作。
- * 根页（明细/统计）用 [PageHeader]，不需要返回。
- */
 @Composable
 fun FenTopBar(
     title: String? = null,

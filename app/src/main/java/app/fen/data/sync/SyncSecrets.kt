@@ -21,10 +21,6 @@ interface SyncKeyStore {
     fun clearWebDavPassword()
 }
 
-/**
- * 同步密钥与网盘密码只留在本机，用 Android Keystore 里的密钥包一层再存。
- * 云端的同步文件里没有它们。
- */
 class SyncSecrets(context: Context) : SyncKeyStore {
 
     private val sp = context.getSharedPreferences("fen_sync_secrets", Context.MODE_PRIVATE)
@@ -75,8 +71,7 @@ class SyncSecrets(context: Context) : SyncKeyStore {
             cipher.init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(TAG_BITS, iv))
             cipher.doFinal(ciphertext)
         }.getOrElse {
-            // Keystore 条目失效或数据损坏：清掉这一项，让用户重新开启同步，
-            // 不要带着半个密钥去覆盖云端。
+            // Keystore 条目可能在换机后失效；清掉而不是继续使用半把密钥。
             sp.edit { remove(key) }
             null
         }

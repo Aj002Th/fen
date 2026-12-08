@@ -1,7 +1,6 @@
 package app.fen.mcp.tools
 
 import app.fen.data.Category
-import app.fen.data.Snapshot
 import app.fen.data.Tx
 import app.fen.data.TxType
 import app.fen.data.categoryColorHex

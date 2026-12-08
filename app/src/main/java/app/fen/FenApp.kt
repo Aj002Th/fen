@@ -35,8 +35,11 @@ import app.fen.mcp.McpController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class FenApp : Application() {
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     lateinit var repository: FenRepository
         private set
@@ -74,7 +77,9 @@ class FenApp : Application() {
             db = db,
             autoMap = autoMapStore,
             onLocalChange = { if (::syncEngine.isInitialized) syncEngine.onLocalChange() },
+            loadOnCreate = false,
         )
+        appScope.launch { repository.refresh() }
         autoMap = autoMapStore
 
         syncEngine = SyncEngine(
@@ -130,7 +135,7 @@ class FenApp : Application() {
                     )
                 ),
             ),
-            categories = { repository.snapshot.value.categories },
+            categories = { repository.readSnapshot().categories },
         )
         mcp = McpController(this, repository, repository)
     }

@@ -5,10 +5,6 @@ import app.fen.data.Tx
 import app.fen.data.TxType
 import java.util.UUID
 
-/**
- * 把「解析结果 + 用户映射」算成一份可写库的计划。
- * 纯函数，不碰数据库，便于单元测试。
- */
 object ImportPlanner {
 
     fun buildMappings(records: List<ParsedRecord>, categories: List<Category>): List<CategoryMapping> =
@@ -23,11 +19,6 @@ object ImportPlanner {
             )
         }
 
-    /**
-     * 来源名能不能当成一个新分类。
-     * 和映射弹窗里的「新建『xxx』分类」同一套条件：空名、「未归类」、「未分类」，
-     * 以及同类型下已经有这个名字的，都不能建。
-     */
     fun canCreateSameName(name: String, type: TxType, categories: List<Category>): Boolean {
         val sourceName = name.trim()
         return sourceName.isNotEmpty() &&
@@ -36,10 +27,6 @@ object ImportPlanner {
             categories.none { it.type == type && it.name == sourceName }
     }
 
-    /**
-     * 把仍是「未分类」、且来源名可以建分类的映射，改成新建同名分类。
-     * 已经归到现有分类、或已经是新建的，保持不动。只改映射，不写库。
-     */
     fun promoteUncategorizedToNew(
         mappings: List<CategoryMapping>,
         categories: List<Category>,

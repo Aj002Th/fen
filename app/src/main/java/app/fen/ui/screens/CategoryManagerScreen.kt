@@ -3,7 +3,6 @@ package app.fen.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -26,17 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -52,17 +45,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import app.fen.data.Category
 import app.fen.data.Snapshot
 import app.fen.data.TxType
-import app.fen.ui.components.CircleAction
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.components.FenTopBar
@@ -70,6 +59,7 @@ import app.fen.ui.components.FenButton
 import app.fen.ui.components.FenButtonTone
 import app.fen.ui.components.FenCard
 import app.fen.ui.components.FenDialog
+import app.fen.ui.components.FenDragHandle
 import app.fen.ui.components.FenSheet
 import app.fen.ui.components.FenTextAction
 import app.fen.ui.components.FenTextTone
@@ -450,34 +440,17 @@ private fun DraggableCategoryRow(
                 .fillMaxWidth()
                 .weight(1f)
                 .clickable(onClick = onClick)
-                .padding(start = 6.dp, end = 10.dp),
+                .padding(start = 10.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .pointerInput(category.id) {
-                        detectDragGestures(
-                            onDragStart = { currentOnDragStart() },
-                            onDragEnd = { currentOnDragEnd() },
-                            onDragCancel = { currentOnDragEnd() },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                currentOnDrag(amount.y)
-                            },
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = FenIcons.DragIndicator,
-                    contentDescription = "拖动排序${category.name}",
-                    tint = if (dragging) Fen.colors.ink else Fen.colors.inkFaint,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Spacer(Modifier.width(2.dp))
+            FenDragHandle(
+                contentDescription = "拖动排序${category.name}",
+                onDragStart = { currentOnDragStart() },
+                onDrag = { amount -> currentOnDrag(amount) },
+                onDragEnd = { currentOnDragEnd() },
+                dragging = dragging,
+            )
+            Spacer(Modifier.width(8.dp))
             IconBadge(
                 icon = categoryIcon(category.icon),
                 color = Color(category.color),
@@ -507,7 +480,7 @@ private fun DraggableCategoryRow(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 92.dp)
+                    .padding(start = 102.dp)
                     .height(1.dp)
                     .background(Fen.colors.divider),
             )
@@ -527,7 +500,6 @@ private fun CategoryEditorSheet(
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var icon by remember(initial) { mutableStateOf(initial?.icon ?: CategoryIconKeys.first()) }
     var color by remember(initial) { mutableStateOf(initial?.color ?: CategoryColorValues.first()) }
-    var confirmDelete by remember { mutableStateOf(false) }
 
     FenSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = FenSpacing.screenH).padding(bottom = 24.dp)) {
@@ -651,6 +623,3 @@ private fun CategoryEditorSheet(
         }
     }
 }
-
-
-

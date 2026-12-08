@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,14 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,10 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import app.fen.data.Category
 import app.fen.data.CategoryStyle
 import app.fen.data.Snapshot
 import app.fen.data.Tx
@@ -73,10 +67,12 @@ import app.fen.ui.theme.FenSpacing
 import app.fen.ui.theme.money
 import app.fen.util.formatMoney
 import app.fen.util.label
+import app.fen.util.toLocalDate
 import app.fen.util.timeLabel
 import app.fen.ui.icons.FenIcons
-import java.time.Instant
-import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.YearMonth
 import java.time.ZoneId
 
@@ -109,13 +105,16 @@ fun SearchScreen(
     onEdit: (Tx) -> Unit,
     onDelete: (Tx) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    var typeFilter by remember { mutableStateOf(TypeFilter.ALL) }
-    var timeFilter by remember { mutableStateOf(TimeFilter.ALL) }
-    var amountFilter by remember { mutableStateOf(AmountFilter.ANY) }
-    var sortFilter by remember { mutableStateOf(SortFilter.TIME) }
-    var openFilter by remember { mutableStateOf<FilterKind?>(null) }
-    var pendingDelete by remember { mutableStateOf<Tx?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var typeFilter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
+    var timeFilter by rememberSaveable { mutableStateOf(TimeFilter.ALL) }
+    var amountFilter by rememberSaveable { mutableStateOf(AmountFilter.ANY) }
+    var sortFilter by rememberSaveable { mutableStateOf(SortFilter.TIME) }
+    var openFilter by rememberSaveable { mutableStateOf<FilterKind?>(null) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val pendingDelete = remember(snapshot.transactions, pendingDeleteId) {
+        pendingDeleteId?.let { id -> snapshot.transactions.firstOrNull { it.id == id } }
+    }
 
     val categories = remember(snapshot.categories) { snapshot.categories.associateBy { it.id } }
     val focusRequester = remember { FocusRequester() }
@@ -125,7 +124,6 @@ fun SearchScreen(
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    // 关键字清空时回到初始状态（类型/时间/金额/排序全部复位）
     LaunchedEffect(query) {
         if (query.isBlank()) {
             typeFilter = TypeFilter.ALL
@@ -135,14 +133,24 @@ fun SearchScreen(
         }
     }
 
-    // 离开搜索页时把最后一次输入记入历史
     DisposableEffect(Unit) {
         onDispose {
             if (latestQuery.isNotBlank()) onSaveHistory(latestQuery)
         }
     }
 
-    val results = remember(snapshot.transactions, query, typeFilter, timeFilter, amountFilter, sortFilter) {
+    val resultsState = remember { mutableStateOf<List<Tx>>(emptyList()) }
+    val results = resultsState.value
+    LaunchedEffect(
+        snapshot.transactions,
+        categories,
+        query,
+        typeFilter,
+        timeFilter,
+        amountFilter,
+        sortFilter,
+    ) {
+        if (query.isNotBlank()) delay(120)
         val now = System.currentTimeMillis()
         val startOfMonth = YearMonth.now().atDay(1)
             .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -173,11 +181,13 @@ fun SearchScreen(
             },
         )
 
-        snapshot.transactions.query(
-            filter = filter,
-            categories = categories,
-            sort = if (sortFilter == SortFilter.AMOUNT) Sort.AMOUNT_DESC else Sort.TIME_DESC,
-        )
+        resultsState.value = withContext(Dispatchers.Default) {
+            snapshot.transactions.query(
+                filter = filter,
+                categories = categories,
+                sort = if (sortFilter == SortFilter.AMOUNT) Sort.AMOUNT_DESC else Sort.TIME_DESC,
+            )
+        }
     }
 
     val expense = results.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
@@ -397,7 +407,7 @@ fun SearchScreen(
                     val category = tx.categoryId?.let { categories[it] }
                     TransactionRow(
                         categoryName = category?.name ?: "未分类",
-                        subtitle = tx.occurredAt.toDate().label() + " " + tx.occurredAt.timeLabel(),
+                        subtitle = tx.occurredAt.toLocalDate().label() + " " + tx.occurredAt.timeLabel(),
                         icon = categoryIcon(category?.icon),
                         tint = Color(category?.color ?: CategoryStyle.neutral),
                         type = tx.type,
@@ -407,12 +417,12 @@ fun SearchScreen(
                             keyboard?.hide()
                             onEdit(tx)
                         },
-                        onLongClick = { pendingDelete = tx },
+                        onLongClick = { pendingDeleteId = tx.id },
                     )
                 }
             }
         } else {
-            val groups = results.groupBy { it.occurredAt.toDate() }
+            val groups = results.groupBy { it.occurredAt.toLocalDate() }
                 .toSortedMap(compareByDescending { it })
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -443,7 +453,7 @@ fun SearchScreen(
                                         type = tx.type,
                                         amount = tx.amount,
                                         onClick = { onEdit(tx) },
-                                        onLongClick = { pendingDelete = tx },
+                                        onLongClick = { pendingDeleteId = tx.id },
                                     )
                                     if (index != items.lastIndex) RowDivider(startInset = 70.dp)
                                 }
@@ -466,9 +476,9 @@ fun SearchScreen(
             destructive = true,
             onConfirm = {
                 onDelete(tx)
-                pendingDelete = null
+                pendingDeleteId = null
             },
-            onDismiss = { pendingDelete = null },
+            onDismiss = { pendingDeleteId = null },
         )
     }
 }
@@ -565,9 +575,6 @@ private fun SuggestionSection(
     }
 }
 
-
-
-
 @Composable
 private fun FilterChip(
     icon: ImageVector,
@@ -616,8 +623,3 @@ private fun FilterChip(
         }
     }
 }
-
-
-private fun Long.toDate(): LocalDate =
-    Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
-

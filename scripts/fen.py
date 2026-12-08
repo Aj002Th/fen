@@ -6,8 +6,8 @@
     python scripts/fen.py install [--build] [--serial ...] [--screenshot]
     python scripts/fen.py accept [--build] [--serial ...] [--keep-data]
     python scripts/fen.py mirror [--serial ...]
-    python scripts/fen.py worktree new <name> [--base REF]
-    python scripts/fen.py worktree remove <name>
+    python scripts/fen.py worktree new <name> [--base REF] [--prefix feat|fix|chore|refactor|docs]
+    python scripts/fen.py worktree remove <name> [--prefix ...] [--force]
     python scripts/fen.py release [--yes] [--serial ...]
 
 同一套参数在 Windows / macOS / Linux 上都能用；只有环境探测不同。
@@ -37,9 +37,9 @@ _ADB: Path | None = None
 _SDK: Path | None = None
 
 
-# --------------------------------------------------------------------------
-# 环境探测
-# --------------------------------------------------------------------------
+
+
+
 
 def setup_console() -> None:
     """让中文在管道/重定向里也按 UTF-8 输出，避免 Windows 上乱码。"""
@@ -191,7 +191,7 @@ def gradle_command() -> list[str]:
     if not wrapper.is_file():
         raise SystemExit(f"找不到 Gradle Wrapper: {wrapper}")
     if not IS_WINDOWS and not os.access(wrapper, os.X_OK):
-        # 某些 checkout 会丢掉执行位，直接交给 sh 也能跑。
+
         return ["sh", str(wrapper)]
     return [str(wrapper)]
 
@@ -231,9 +231,9 @@ def python_cmd() -> str:
     return "python" if IS_WINDOWS else "python3"
 
 
-# --------------------------------------------------------------------------
-# 命令与设备
-# --------------------------------------------------------------------------
+
+
+
 
 def build_env() -> dict[str, str]:
     env = dict(os.environ)
@@ -439,9 +439,9 @@ def install_apk(
         print(f"截图: {os.path.relpath(path, ROOT)}")
 
 
-# --------------------------------------------------------------------------
-# 验收
-# --------------------------------------------------------------------------
+
+
+
 
 RESULTS: list[tuple[str, bool, str]] = []
 
@@ -451,7 +451,7 @@ def check(name: str, fn) -> None:
         detail = fn() or ""
         RESULTS.append((name, True, detail))
         print(f"[PASS] {name} {detail}".rstrip())
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         RESULTS.append((name, False, str(exc)))
         print(f"[FAIL] {name}: {exc}")
 
@@ -684,9 +684,9 @@ def cmd_accept(args: argparse.Namespace) -> int:
     return 0 if passed == total else 1
 
 
-# --------------------------------------------------------------------------
-# 投屏
-# --------------------------------------------------------------------------
+
+
+
 
 def cmd_mirror(args: argparse.Namespace) -> int:
     serial = args.serial or pick_device(wait=10)
@@ -733,9 +733,9 @@ def cmd_mirror(args: argparse.Namespace) -> int:
     return 0
 
 
-# --------------------------------------------------------------------------
-# Worktree
-# --------------------------------------------------------------------------
+
+
+
 
 def slug(name: str) -> str:
     safe = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
@@ -754,9 +754,35 @@ def git(*args: str) -> tuple[int, str, str]:
     return proc.returncode, (proc.stdout or "").strip(), (proc.stderr or "").strip()
 
 
+def integration_ref() -> str:
+    """优先用远端 dev 判断是否已合并；没有远端时退回本地 dev。"""
+    for ref in ("origin/dev", "dev"):
+        code, _, _ = git("rev-parse", "--verify", "--quiet", ref)
+        if code == 0:
+            return ref
+    raise SystemExit("找不到 dev 分支。请先创建并推送 dev，再使用 worktree 流程。")
+
+
+def branch_prefixes() -> list[str]:
+    return ["feat", "fix", "chore", "refactor", "docs"]
+
+
+def find_worktree_branch(safe: str) -> str | None:
+    """按目录名找本地分支，支持 feat/fix/chore 等前缀。"""
+    code, out, _ = git("for-each-ref", "--format=%(refname:short)", "refs/heads")
+    if code != 0:
+        return None
+    matches = [line for line in out.splitlines() if line.endswith("/" + safe)]
+    if len(matches) > 1:
+        raise SystemExit(
+            f"找到多个同名分支：{', '.join(matches)}。请用 --prefix 指定前缀。"
+        )
+    return matches[0] if matches else None
+
+
 def cmd_worktree_new(args: argparse.Namespace) -> int:
     safe = slug(args.name)
-    branch = f"feat/{safe}"
+    branch = f"{args.prefix}/{safe}"
     target = ROOT.parent / f"fen-{safe}"
     if target.exists():
         raise SystemExit(f"目标已存在: {target}")
@@ -769,8 +795,15 @@ def cmd_worktree_new(args: argparse.Namespace) -> int:
 
     base = args.base
     if not base:
-        code, _, _ = git("rev-parse", "--verify", "--quiet", "origin/master")
-        base = "origin/master" if code == 0 else "master"
+        for ref in ("origin/dev", "dev"):
+            code, _, _ = git("rev-parse", "--verify", "--quiet", ref)
+            if code == 0:
+                base = ref
+                break
+        if not base:
+            raise SystemExit(
+                "找不到 dev 分支。请先创建 dev（从 master 拉出）并推送，再从 dev 开工作分支。"
+            )
 
     code, out, err = git("worktree", "add", str(target), "-b", branch, base)
     if code != 0:
@@ -789,7 +822,7 @@ def cmd_worktree_new(args: argparse.Namespace) -> int:
     print()
     print("完成并通过手机验收后：")
     print(f"  git push -u origin {branch}")
-    print("  在 GitHub 开 PR，squash merge 并删除远端分支")
+    print("  在 GitHub 开 PR，base 选 dev，squash merge 并删除远端分支")
     print(f"  {python_cmd()} scripts/fen.py worktree remove {safe}")
     print("  （如果远端分支还没删除，清理时加 --force）")
     return 0
@@ -810,7 +843,7 @@ def prune_remotes() -> None:
 
 
 def branch_merged(branch: str) -> bool:
-    code, out, _ = git("branch", "--merged", "master", "--format=%(refname:short)")
+    code, out, _ = git("branch", "--merged", integration_ref(), "--format=%(refname:short)")
     return code == 0 and branch in out.splitlines()
 
 
@@ -821,7 +854,12 @@ def upstream_gone(branch: str) -> bool:
 
 def cmd_worktree_remove(args: argparse.Namespace) -> int:
     safe = slug(args.name)
-    branch = f"feat/{safe}"
+    branch = find_worktree_branch(safe)
+    if branch is None:
+        if args.prefix:
+            branch = f"{args.prefix}/{safe}"
+        else:
+            branch = f"feat/{safe}"
     target = ROOT.parent / f"fen-{safe}"
     dev_id = re.sub(r"[^a-z0-9]+", "_", branch).strip("_")[:24] or "dev"
     package = f"app.fen.dev.{dev_id}"
@@ -831,7 +869,7 @@ def cmd_worktree_remove(args: argparse.Namespace) -> int:
     gone = upstream_gone(branch)
     if not (merged or gone or args.force):
         raise SystemExit(
-            f"分支 {branch} 还没有合并进 master，已拒绝清理。\n"
+            f"分支 {branch} 还没有合并进 dev，已拒绝清理。\n"
             "如果已经通过 squash merge 合并，请加 --force；"
             "远端分支删除后重新 fetch 也会自动识别。"
         )
@@ -870,9 +908,9 @@ def cmd_worktree_remove(args: argparse.Namespace) -> int:
     return 0
 
 
-# --------------------------------------------------------------------------
-# 发布
-# --------------------------------------------------------------------------
+
+
+
 
 def cmd_release(args: argparse.Namespace) -> int:
     if not args.yes:
@@ -893,9 +931,9 @@ def cmd_release(args: argparse.Namespace) -> int:
     return 0
 
 
-# --------------------------------------------------------------------------
-# 环境自检
-# --------------------------------------------------------------------------
+
+
+
 
 def cmd_doctor(args: argparse.Namespace) -> int:
     print("Fen doctor")
@@ -957,9 +995,9 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
-# --------------------------------------------------------------------------
-# 命令行
-# --------------------------------------------------------------------------
+
+
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -995,12 +1033,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     worktree = sub.add_parser("worktree", help="管理并行开发 worktree")
     worktree_sub = worktree.add_subparsers(dest="action", required=True)
-    worktree_new = worktree_sub.add_parser("new", help="创建 worktree")
+    worktree_new = worktree_sub.add_parser("new", help="从最新 dev 创建 worktree")
     worktree_new.add_argument("name")
-    worktree_new.add_argument("--base", default="", help="基础分支，默认 origin/master")
+    worktree_new.add_argument("--base", default="", help="基础分支，默认 origin/dev")
+    worktree_new.add_argument(
+        "--prefix",
+        default="feat",
+        choices=branch_prefixes(),
+        help="分支前缀，默认 feat",
+    )
     worktree_new.set_defaults(handler=cmd_worktree_new)
-    worktree_remove = worktree_sub.add_parser("remove", aliases=["rm"], help="清理已合并的 worktree")
+    worktree_remove = worktree_sub.add_parser("remove", aliases=["rm"], help="清理已合并到 dev 的 worktree")
     worktree_remove.add_argument("name")
+    worktree_remove.add_argument(
+        "--prefix",
+        default="",
+        choices=[""] + branch_prefixes(),
+        help="分支前缀；默认按目录名自动识别",
+    )
     worktree_remove.add_argument(
         "--force",
         action="store_true",

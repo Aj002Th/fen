@@ -1,10 +1,9 @@
 package app.fen.data
 
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
+import app.fen.util.toLocalDate
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
@@ -13,7 +12,7 @@ data class MonthTotals(val expense: Long, val income: Long) {
 }
 
 fun List<Tx>.inMonth(month: YearMonth): List<Tx> =
-    filter { YearMonth.from(it.occurredAt.toDate()) == month }
+    filter { YearMonth.from(it.occurredAt.toLocalDate()) == month }
 
 fun List<Tx>.totals(): MonthTotals {
     var expense = 0L
@@ -44,29 +43,19 @@ fun List<Tx>.expenseByCategory(categories: List<Category>): List<CategoryTotal> 
 
 data class DayGroup(val date: LocalDate, val items: List<Tx>, val totals: MonthTotals)
 
-fun List<Tx>.groupByDay(): List<DayGroup> = groupBy { it.occurredAt.toDate() }
+fun List<Tx>.groupByDay(): List<DayGroup> = groupBy { it.occurredAt.toLocalDate() }
     .toSortedMap(compareByDescending { it })
     .map { (date, items) -> DayGroup(date, items.sortedByDescending { it.occurredAt }, items.totals()) }
 
-/** 近 n 天的支出合计，用于趋势图 */
 fun List<Tx>.dailyExpense(days: List<LocalDate>): List<Long> {
-    val byDay = filter { it.type == TxType.EXPENSE }.groupBy { it.occurredAt.toDate() }
+    val byDay = filter { it.type == TxType.EXPENSE }.groupBy { it.occurredAt.toLocalDate() }
     return days.map { day -> byDay[day]?.sumOf { it.amount } ?: 0L }
 }
-
-fun Long.toDate(): LocalDate = Instant.ofEpochMilli(this)
-    .atZone(ZoneId.systemDefault()).toLocalDate()
-
-/* ------------------------------- 统计看板 ------------------------------- */
 
 enum class StatsMode { WEEK, MONTH, YEAR, ALL, RANGE }
 
 enum class BucketUnit { DAY, MONTH, YEAR }
 
-/**
- * 统计区间。起止日均包含。
- * previous 为上一周期（同长度）；全部范围没有上一周期。
- */
 data class StatsPeriod(
     val mode: StatsMode,
     val start: LocalDate,
@@ -142,7 +131,7 @@ private fun previousPeriod(mode: StatsMode, start: LocalDate, end: LocalDate): P
 }
 
 fun List<Tx>.inPeriod(period: StatsPeriod): List<Tx> = filter {
-    val date = it.occurredAt.toDate()
+    val date = it.occurredAt.toLocalDate()
     date >= period.start && date <= period.end
 }
 
@@ -191,7 +180,6 @@ fun StatsPeriod.bucketUnit(): BucketUnit = when (mode) {
     }
 }
 
-/** 趋势图比汇总表更细：全部/长范围优先按月，避免只有两三根柱子。 */
 fun StatsPeriod.trendBucketUnit(): BucketUnit = when (mode) {
     StatsMode.WEEK, StatsMode.MONTH -> BucketUnit.DAY
     StatsMode.YEAR -> BucketUnit.MONTH
@@ -224,7 +212,7 @@ fun List<Tx>.statsBuckets(period: StatsPeriod, unit: BucketUnit): List<StatsBuck
     val incomeByDay = HashMap<LocalDate, Long>()
     val countByDay = HashMap<LocalDate, Int>()
     for (tx in this) {
-        val date = tx.occurredAt.toDate()
+        val date = tx.occurredAt.toLocalDate()
         if (date < period.start || date > period.end) continue
         countByDay[date] = (countByDay[date] ?: 0) + 1
         when (tx.type) {
@@ -424,7 +412,7 @@ fun buildStats(
         val start = period.previousStart
         val end = period.previousEnd
         txs.filter {
-            val date = it.occurredAt.toDate()
+            val date = it.occurredAt.toLocalDate()
             date >= start && date <= end
         }
     } else {
@@ -444,7 +432,7 @@ fun buildStats(
     val weekdayCount = IntArray(7)
     val expenseByDay = LinkedHashMap<LocalDate, Long>()
     for (tx in current) {
-        val date = tx.occurredAt.toDate()
+        val date = tx.occurredAt.toLocalDate()
         val weekday = date.dayOfWeek.value - 1
         if (weekday in 0..6) {
             weekdayCount[weekday] += 1

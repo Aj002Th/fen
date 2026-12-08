@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,7 +40,6 @@ import app.fen.data.TxType
 import app.fen.data.exchange.ExportFilter
 import app.fen.data.exchange.ExportScope
 import app.fen.data.exchange.filterForExport
-import app.fen.ui.components.CircleAction
 import app.fen.ui.components.IconBadge
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.components.StatsRangePickerSheet
@@ -53,7 +51,6 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.readableOn
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSpacing
-import app.fen.ui.theme.money
 import app.fen.util.shortDate
 import java.time.LocalDate
 import java.time.YearMonth
@@ -253,7 +250,6 @@ private fun TimePreset.range(customFrom: LocalDate, customTo: LocalDate): Pair<L
         TimePreset.CUSTOM -> customFrom to customTo
     }
 }
-
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

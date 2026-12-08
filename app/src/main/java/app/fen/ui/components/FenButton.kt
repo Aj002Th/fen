@@ -19,7 +19,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -33,10 +32,6 @@ enum class FenButtonTone { Primary, Secondary, Destructive, SecondaryDanger }
 
 enum class FenTextTone { Neutral, Strong, Link, Danger }
 
-/**
- * 统一主按钮：52dp 高、16dp 圆角、整宽由调用方决定。
- * Primary = ink / Secondary = muted / Destructive = expense。
- */
 @Composable
 fun FenButton(
     text: String,
@@ -88,7 +83,6 @@ fun FenButton(
     }
 }
 
-/** 统一次要文字按钮：中性/强调/链接/危险。 */
 @Composable
 fun FenTextAction(
     text: String,

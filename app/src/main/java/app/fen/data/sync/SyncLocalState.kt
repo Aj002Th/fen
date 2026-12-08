@@ -7,9 +7,6 @@ import java.io.File
 import java.util.Base64
 import java.util.UUID
 
-/**
- * 引擎需要的本机状态。做成接口，合并与同步过程可以脱离 Android 单测。
- */
 interface SyncStateStore {
     val deviceId: String
     val deviceName: String
@@ -20,7 +17,7 @@ interface SyncStateStore {
     var lastSyncAt: Long
     var salt: ByteArray?
     var iterations: Int
-    /** 手动恢复备份后置位：下一次同步要按「含墓碑的缩减」重新确认，防止静默缩小云端。 */
+    var lastGeneration: Int
     var requireShrinkCheck: Boolean
     fun base(): SyncPayload?
     fun saveBase(payload: SyncPayload, etag: String?)
@@ -30,10 +27,6 @@ interface SyncStateStore {
     fun clearConfig()
 }
 
-/**
- * 本机的同步状态：开关、WebDAV 地址、设备身份、云端版本标记、基准快照。
- * 密码和密钥不在这里，见 [SyncSecrets]。
- */
 class SyncLocalState(context: Context) : SyncStateStore {
 
     private val sp = context.getSharedPreferences("fen_sync", Context.MODE_PRIVATE)
@@ -83,6 +76,10 @@ class SyncLocalState(context: Context) : SyncStateStore {
         get() = sp.getInt(KEY_ITERATIONS, SyncCrypto.DEFAULT_ITERATIONS)
         set(value) = sp.edit { putInt(KEY_ITERATIONS, value) }
 
+    override var lastGeneration: Int
+        get() = sp.getInt(KEY_GENERATION, 0)
+        set(value) = sp.edit { putInt(KEY_GENERATION, value) }
+
     override var requireShrinkCheck: Boolean
         get() = sp.getBoolean(KEY_REQUIRE_SHRINK, false)
         set(value) = sp.edit { putBoolean(KEY_REQUIRE_SHRINK, value) }
@@ -93,7 +90,6 @@ class SyncLocalState(context: Context) : SyncStateStore {
     }
 
     override fun saveBase(payload: SyncPayload, etag: String?) {
-        // 先写临时文件再改名，避免进程被杀时留下半截 JSON。
         val tmp = File(baseFile.parentFile, baseFile.name + ".tmp")
         tmp.writeText(SyncCodec.encode(payload))
         if (!tmp.renameTo(baseFile)) {
@@ -146,6 +142,7 @@ class SyncLocalState(context: Context) : SyncStateStore {
         const val KEY_LAST_SYNC_AT = "last_sync_at"
         const val KEY_SALT = "salt"
         const val KEY_ITERATIONS = "iterations"
+        const val KEY_GENERATION = "generation"
         const val KEY_REQUIRE_SHRINK = "require_shrink"
         const val KEY_ENDPOINT = "endpoint"
         const val KEY_USERNAME = "username"

@@ -23,10 +23,6 @@ import app.fen.ui.theme.FenSize
 import app.fen.ui.theme.FenSpacing
 import app.fen.ui.icons.FenIcons
 
-/**
- * 设置/数据页统一一行：可选彩色图标（或自定义 leading）+ 标题副标题 + trailing + 箭头。
- * 不再为每个页面单独写 SettingItem / AboutRow。
- */
 @Composable
 fun FenRow(
     title: String,

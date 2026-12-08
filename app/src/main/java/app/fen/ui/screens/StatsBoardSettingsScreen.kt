@@ -3,7 +3,6 @@ package app.fen.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,19 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -41,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -49,8 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.fen.data.StatsBoardConfig
 import app.fen.data.StatsSection
-import app.fen.ui.components.CircleAction
 import app.fen.ui.components.FenConfirmDialog
+import app.fen.ui.components.FenDragHandle
 import app.fen.ui.components.RowDivider
 import app.fen.ui.components.SectionLabel
 import app.fen.ui.components.FenTopBar
@@ -259,31 +249,13 @@ private fun DraggableSectionRow(
             modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Fen.colors.surfaceMuted)
-                    .pointerInput(section) {
-                        detectDragGestures(
-                            onDragStart = { currentOnDragStart() },
-                            onDragEnd = { currentOnDragEnd() },
-                            onDragCancel = { currentOnDragEnd() },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                currentOnDrag(amount.y)
-                            },
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = FenIcons.DragIndicator,
-                    contentDescription = "拖动排序${section.title}",
-                    tint = if (dragging) Fen.colors.ink else Fen.colors.inkSoft,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            FenDragHandle(
+                contentDescription = "拖动排序${section.title}",
+                onDragStart = { currentOnDragStart() },
+                onDrag = { amount -> currentOnDrag(amount) },
+                onDragEnd = { currentOnDragEnd() },
+                dragging = dragging,
+            )
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -308,7 +280,7 @@ private fun DraggableSectionRow(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 58.dp)
+                    .padding(start = 54.dp)
                     .height(1.dp)
                     .background(Fen.colors.divider),
             )

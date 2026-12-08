@@ -16,7 +16,6 @@ import app.fen.util.formatMoney
 import app.fen.util.label
 import java.time.LocalDate
 
-/** 明细/搜索共用的日分组头：日期 + 当日支出/收入小计。 */
 @Composable
 fun DayHeader(
     date: LocalDate,

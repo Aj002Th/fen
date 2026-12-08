@@ -3,50 +3,34 @@ package app.fen.data.exchange
 import app.fen.data.Category
 import app.fen.data.TxType
 
-/**
- * 分类映射建议。
- *
- * 原则：只做「低风险」建议——能把来源分类可靠地落到 Fen 已有分类时才建议；
- * 拿不准就留「未分类」，让用户在映射页自己决定，绝不擅自创建 53 个垃圾分类。
- */
 object CategorySuggest {
 
-    /** 与 FenDb 的调色板保持一致（不依赖 Compose，便于单元测试）。 */
     val palette: List<Long> = listOf(
         0xFFF2583E, 0xFF3E8BF2, 0xFF17A467, 0xFFF2A93E,
         0xFF8B6CF2, 0xFFE05C9A, 0xFF21B8C7, 0xFF7C8794,
     )
 
     private val expenseAliases: Map<String, String> = mapOf(
-        // 餐饮
         "餐饮" to "餐饮", "餐饮美食" to "餐饮", "三餐" to "餐饮", "零食" to "餐饮",
         "外卖" to "餐饮", "早餐" to "餐饮", "午餐" to "餐饮", "晚餐" to "餐饮",
         "美食" to "餐饮", "烧烤" to "餐饮", "火锅" to "餐饮", "咖啡" to "餐饮",
         "奶茶" to "餐饮", "食堂" to "餐饮", "小吃" to "餐饮",
-        // 购物
         "日用百货" to "购物", "日用" to "购物", "衣服" to "购物", "服饰装扮" to "购物",
         "家居家装" to "购物", "数码电器" to "购物", "超市" to "购物", "便利店" to "购物",
         "百货" to "购物", "网购" to "购物", "淘宝" to "购物", "京东" to "购物",
-        // 交通
         "交通" to "交通", "交通出行" to "交通", "打车" to "交通", "地铁" to "交通",
         "公交" to "交通", "加油" to "交通", "停车" to "交通", "出行" to "交通",
         "单车" to "交通",
-        // 娱乐
         "娱乐" to "娱乐", "文化休闲" to "娱乐", "运动户外" to "娱乐", "旅行" to "娱乐",
         "酒店旅游" to "娱乐", "电影" to "娱乐", "游戏" to "娱乐", "健身" to "娱乐",
         "旅游" to "娱乐",
-        // 居住
         "住房" to "居住", "水电煤" to "居住", "话费网费" to "居住", "充值缴费" to "居住",
         "生活服务" to "居住", "房租" to "居住", "物业" to "居住", "维修" to "居住",
-        // 医疗
         "医疗" to "医疗", "医疗健康" to "医疗", "药" to "医疗", "医院" to "医疗",
-        // 学习
         "学习" to "学习", "应用软件" to "学习", "办公" to "学习", "教育" to "学习",
         "书籍" to "学习",
-        // 明确归到「其他」的，只有用户自己建了「其他」分类才会生效
         "其他" to "其他", "商业服务" to "其他", "信用借还" to "其他",
         "美容美发" to "其他", "理发" to "其他",
-        // 人与人之间的收付款，不按备注拆开
         "转账" to "转账", "群收款" to "转账", "微信红包" to "转账", "微信红包（群红包）" to "转账",
         "转账红包" to "转账", "二维码收款" to "转账",
     )
@@ -61,7 +45,6 @@ object CategorySuggest {
         "退款" to "退款",
     )
 
-    /** 这些来源分类本身没有语义（是微信的交易类型），建议按备注自动归类。 */
     private val genericCategories: Set<String> = setOf(
         "商户消费", "扫二维码付款", "其他", "",
     )
@@ -102,11 +85,6 @@ object CategorySuggest {
 
     fun isGeneric(source: String): Boolean = source.trim() in genericCategories
 
-    /**
-     * 解析阶段先把「商户消费 / 扫二维码付款」这类没有语义的来源，
-     * 按备注关键词归到具体分类。扫码付款认不出来就当转账；
-     * 商户消费认不出来仍留在「未归类」。
-     */
     fun bucketize(records: List<ParsedRecord>, categories: List<Category>): List<ParsedRecord> =
         records.map { record ->
             if (isGeneric(record.sourceCategory)) {
@@ -131,7 +109,6 @@ object CategorySuggest {
             existing.firstOrNull { it.name == alias }
                 ?.let { return MappingTarget(MappingKind.EXISTING, it.id) }
         }
-        // iCost 把退款记成「商户名-退款」。只有收入方向有「退款」分类可归。
         if (type == TxType.INCOME && name.endsWith("-退款")) {
             existing.firstOrNull { it.name == "退款" }
                 ?.let { return MappingTarget(MappingKind.EXISTING, it.id) }
@@ -139,7 +116,6 @@ object CategorySuggest {
         return MappingTarget(MappingKind.UNCATEGORIZED)
     }
 
-    /** 按备注关键词找已有分类；找不到返回 null。 */
     fun keywordCategory(note: String, type: TxType, categories: List<Category>): Category? {
         if (note.isBlank()) return null
         val text = note.lowercase()
@@ -151,7 +127,6 @@ object CategorySuggest {
         return null
     }
 
-    /** 新建分类时按名字挑一个合适的线性图标 key。 */
     fun iconFor(name: String, type: TxType): String {
         val text = name.lowercase()
         val expense = listOf(

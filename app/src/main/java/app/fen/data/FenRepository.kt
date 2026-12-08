@@ -13,7 +13,6 @@ import app.fen.data.ledger.LedgerWriter
 import app.fen.data.ledger.UndoResult
 import app.fen.data.ledger.UpdateBatchCommit
 import app.fen.data.ledger.UpdateCategoriesCommit
-import app.fen.data.ledger.UpdateCategoryEntry
 import app.fen.data.ledger.UpdateCommit
 import app.fen.data.ledger.UpdateEntry
 import app.fen.data.ledger.WriteFailure
@@ -26,30 +25,35 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
-/**
- * 目前数据量很小，整库加载进内存 + 写后刷新即可。
- * 等账单量级上来后再换成增量查询。
- *
- * MCP 的写入、撤销前像和幂等结果都在 fen.db 的同一个事务里提交，
- * 由 [writeLock] 和 UI 写入串行化。
- *
- * 所有本机写入与「应用同步结果」共用这把锁；同步落库时会整表替换，
- * 用户在合并期间刚记的一笔不能被抹掉。
- */
 class FenRepository(
     private val db: FenDb,
     private val autoMap: AutoMapStore,
     private val onLocalChange: () -> Unit = {},
+    loadOnCreate: Boolean = true,
 ) : LedgerReader, LedgerWriter {
 
     private val writeLock = Any()
-    private val _snapshot = MutableStateFlow(load())
+    private val _snapshot = MutableStateFlow(Snapshot())
+    private val _ready = MutableStateFlow(false)
+    private val loaded = java.util.concurrent.CountDownLatch(1)
     val snapshot: StateFlow<Snapshot> = _snapshot.asStateFlow()
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
-    override fun readSnapshot(): Snapshot = snapshot.value
+    init {
+        if (loadOnCreate) refresh()
+    }
+
+    override fun readSnapshot(): Snapshot {
+        loaded.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        return snapshot.value
+    }
 
     fun refresh() {
-        _snapshot.value = load()
+        synchronized(writeLock) {
+            _snapshot.value = load()
+            _ready.value = true
+            loaded.countDown()
+        }
     }
 
     private fun load(): Snapshot = Snapshot(
@@ -57,11 +61,23 @@ class FenRepository(
         transactions = db.transactions(),
     )
 
-    /** 本地写成功之后：通知同步有改动，再刷新界面状态。 */
     private fun afterWrite() {
         onLocalChange()
         refresh()
     }
+
+    private fun afterWriteDelta(update: (Snapshot) -> Snapshot) {
+        onLocalChange()
+        if (!_ready.value) {
+            refresh()
+            return
+        }
+        _snapshot.value = update(_snapshot.value)
+    }
+
+    private fun List<Tx>.orderedTransactions(): List<Tx> = sortedByDescending { it.occurredAt }
+
+    private fun List<Category>.orderedCategories(): List<Category> = sortedBy { it.sortOrder }
 
     fun addTransaction(
         type: TxType,
@@ -70,63 +86,97 @@ class FenRepository(
         note: String,
         occurredAt: Long,
     ) {
+        val tx = Tx(
+            id = UUID.randomUUID().toString(),
+            type = type,
+            amount = amountMinor,
+            categoryId = categoryId,
+            note = note.trim(),
+            occurredAt = occurredAt,
+        )
         synchronized(writeLock) {
-            db.insertTx(
-                Tx(
-                    id = UUID.randomUUID().toString(),
-                    type = type,
-                    amount = amountMinor,
-                    categoryId = categoryId,
-                    note = note.trim(),
-                    occurredAt = occurredAt,
+            db.insertTx(tx)
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    transactions = (snapshot.transactions + tx).orderedTransactions(),
                 )
-            )
-            afterWrite()
+            }
         }
     }
 
     fun updateTransaction(tx: Tx) {
         synchronized(writeLock) {
             db.updateTx(tx)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                val exists = snapshot.transactions.any { it.id == tx.id }
+                snapshot.copy(
+                    transactions = (
+                        if (exists) snapshot.transactions.map { if (it.id == tx.id) tx else it }
+                        else snapshot.transactions + tx
+                    ).orderedTransactions(),
+                )
+            }
         }
     }
 
     fun deleteTransaction(id: String) {
         synchronized(writeLock) {
             db.deleteTx(id)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(transactions = snapshot.transactions.filterNot { it.id == id })
+            }
         }
     }
 
     fun addCategory(name: String, type: TxType, icon: String, color: Long) {
+        val category = Category(
+            id = UUID.randomUUID().toString(),
+            name = name.trim(),
+            type = type,
+            icon = icon,
+            color = color,
+            sortOrder = db.nextCategoryOrder(),
+        )
         synchronized(writeLock) {
-            db.insertCategory(
-                Category(
-                    id = UUID.randomUUID().toString(),
-                    name = name.trim(),
-                    type = type,
-                    icon = icon,
-                    color = color,
-                    sortOrder = db.nextCategoryOrder(),
+            db.insertCategory(category)
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = (snapshot.categories + category).orderedCategories(),
                 )
-            )
-            afterWrite()
+            }
         }
     }
 
     fun updateCategory(category: Category) {
         synchronized(writeLock) {
             db.updateCategory(category)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = snapshot.categories
+                        .map { if (it.id == category.id) category else it }
+                        .orderedCategories(),
+                )
+            }
         }
     }
 
-    /** 记账页读的就是这个顺序，写完立刻生效。 */
     fun reorderCategories(type: TxType, orderedIds: List<String>) {
         synchronized(writeLock) {
             db.reorderCategories(type, orderedIds)
-            afterWrite()
+            val order = orderedIds.withIndex().associate { (index, id) -> id to index }
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = snapshot.categories
+                        .map { category ->
+                            if (category.type == type) {
+                                category.copy(sortOrder = order[category.id] ?: category.sortOrder)
+                            } else {
+                                category
+                            }
+                        }
+                        .orderedCategories(),
+                )
+            }
         }
     }
 
@@ -134,45 +184,65 @@ class FenRepository(
         synchronized(writeLock) {
             autoMap.deleteForCategory(id)
             db.deleteCategory(id)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(categories = snapshot.categories.filterNot { it.id == id })
+            }
         }
     }
 
-    /** 转移流水并删除分类 */
     fun mergeCategory(fromId: String, intoId: String) {
         synchronized(writeLock) {
             db.reassignCategory(fromId, intoId)
             autoMap.updateCategory(fromId, intoId)
             db.deleteCategory(fromId)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = snapshot.categories.filterNot { it.id == fromId },
+                    transactions = snapshot.transactions
+                        .map { if (it.categoryId == fromId) it.copy(categoryId = intoId) else it }
+                        .orderedTransactions(),
+                )
+            }
         }
     }
 
-    /** 删除分类以及它名下的所有流水 */
     fun deleteCategoryWithTransactions(id: String) {
         synchronized(writeLock) {
             autoMap.deleteForCategory(id)
             db.deleteCategoryWithTransactions(id)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = snapshot.categories.filterNot { it.id == id },
+                    transactions = snapshot.transactions.filterNot { it.categoryId == id },
+                )
+            }
         }
     }
 
     fun nextCategoryOrder(): Int = db.nextCategoryOrder()
 
-    /** 写入一次导入（分类 + 流水 + 批次），单事务完成。 */
     fun applyImport(plan: ImportPlan, batch: ImportBatch) {
         if (plan.transactions.isEmpty()) return
         synchronized(writeLock) {
             db.insertImport(plan.newCategories, plan.transactions, batch)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = (snapshot.categories + plan.newCategories).orderedCategories(),
+                    transactions = (snapshot.transactions + plan.transactions).orderedTransactions(),
+                )
+            }
         }
     }
 
-    /** 恢复 Fen JSON 备份：整体替换（覆盖）现有分类与流水。 */
     fun restoreBackup(backup: FenBackup) {
         synchronized(writeLock) {
             db.replaceAll(backup.categories, backup.transactions)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    categories = backup.categories.orderedCategories(),
+                    transactions = backup.transactions.orderedTransactions(),
+                )
+            }
         }
     }
 
@@ -182,17 +252,19 @@ class FenRepository(
         db.ensureUncategorized(type)
     }
 
-    /** 撤销一次导入：删除该批次写入的流水与批次记录（保留导入时新建的空分类）。 */
     fun deleteImportBatch(id: String) {
         synchronized(writeLock) {
             db.deleteImportBatch(id)
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(
+                    transactions = snapshot.transactions.filterNot { it.importBatch == id },
+                )
+            }
         }
     }
 
     fun importBatches(): List<ImportBatch> = db.importBatches()
 
-    /** 开发/验收用：生成演示数据 */
     fun seedDemoData(count: Int = 400, daysBack: Int = 180) {
         synchronized(writeLock) {
             db.seedDemoData(count, daysBack)
@@ -200,15 +272,14 @@ class FenRepository(
         }
     }
 
-    /** 开发/验收用：清空流水（保留分类） */
     fun clearTransactions() {
         synchronized(writeLock) {
             db.clearTransactions()
-            afterWrite()
+            afterWriteDelta { snapshot ->
+                snapshot.copy(transactions = emptyList())
+            }
         }
     }
-
-    // ---------- MCP 写入 ----------
 
     override fun idempotency(key: String): IdempotencyRecord? = db.idempotency(key)
 
@@ -442,19 +513,13 @@ class FenRepository(
         }
     }
 
-    /* ------------------------------ 云端同步 ------------------------------ */
-
     fun syncSnapshot(): SyncPayload = db.syncSnapshot()
 
-    /**
-     * 应用合并结果。锁内重新读一次本机账本并交给 [merge] 再合一次，
-     * 保证「合并期间用户刚记的那一笔」不会被整表替换抹掉。
-     * 这不是本地新改动，不触发同步脏标记。
-     */
     fun applySync(
         payload: SyncPayload,
         merge: (SyncPayload) -> SyncPayload,
     ): SyncPayload {
+        // 整表替换前在写锁内再合一次，避免同步期间刚记的一笔被抹掉。
         val merged = synchronized(writeLock) {
             val result = merge(db.syncSnapshot())
             db.applySync(result)
@@ -464,7 +529,6 @@ class FenRepository(
         return merged
     }
 
-    /** 精确替换，不再和本机内容合并。用户明确选择「改用云端」时用。 */
     fun replaceSync(payload: SyncPayload) {
         synchronized(writeLock) {
             db.applySync(payload)
@@ -472,9 +536,12 @@ class FenRepository(
         refresh()
     }
 
-    /** 打开同步时，给同步之前就存在的旧记录补上修改时间。 */
     fun stampLegacy(at: Long) = synchronized(writeLock) {
         db.stampLegacyRecords(at)
+    }
+
+    fun pruneHistory(now: Long) = synchronized(writeLock) {
+        db.pruneHistory(now)
     }
 
     private companion object {

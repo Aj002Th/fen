@@ -20,7 +20,6 @@ import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.readableOn
 
-/** 统一筛选/选择 chip：12dp 圆角，选中用 accent 底 + 可读前景。 */
 @Composable
 fun FenChip(
     label: String,

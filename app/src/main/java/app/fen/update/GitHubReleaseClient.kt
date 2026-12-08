@@ -9,16 +9,11 @@ import kotlinx.coroutines.withContext
 private const val LATEST_RELEASE_URL =
     "https://api.github.com/repos/Aj002Th/fen/releases/latest"
 
-/** HTTP 状态码转成给用户看的一句话。 */
 fun updateHttpMessage(code: Int): String = when (code) {
     403, 429 -> "GitHub 暂时限制了请求，请稍后再试"
     else -> "GitHub 返回异常（HTTP $code）"
 }
 
-/**
- * 读 GitHub Release。匿名请求，带 [userAgent]；
- * [sourceOverride] 非空时改请求该地址（仅调试验收用）。
- */
 class GitHubReleaseClient(
     private val userAgent: String,
     private val sourceOverride: () -> String?,

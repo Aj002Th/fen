@@ -50,7 +50,7 @@ import app.fen.data.StatsSection
 import app.fen.data.TxType
 import app.fen.data.buildStats
 import app.fen.data.statsPeriod
-import app.fen.data.toDate
+import app.fen.util.toLocalDate
 import app.fen.ui.components.AmountText
 import app.fen.ui.components.CategoryDonut
 import app.fen.ui.components.CircleAction
@@ -111,7 +111,7 @@ fun StatsScreen(
 
     val today = remember { LocalDate.now() }
     val earliest = remember(snapshot.transactions) {
-        snapshot.transactions.minOfOrNull { it.occurredAt.toDate() }
+        snapshot.transactions.minOfOrNull { it.occurredAt.toLocalDate() }
     }
     val period = remember(statsMode, statsAnchor, customRange, earliest, today) {
         statsPeriod(
@@ -411,8 +411,6 @@ private fun PeriodBar(
     }
 }
 
-/* --------------------------------- 总览 --------------------------------- */
-
 @Composable
 private fun OverviewCard(stats: StatsBundle) {
     StatsCard("总览") {
@@ -500,8 +498,6 @@ private fun OverviewCard(stats: StatsBundle) {
     }
 }
 
-/* -------------------------------- 分类占比 ------------------------------- */
-
 @Composable
 private fun CategoryMixCard(
     stats: StatsBundle,
@@ -566,8 +562,6 @@ private fun donutEntries(categoryStats: List<CategoryStat>, otherColor: Color): 
         color = otherColor,
     )
 }
-
-/* -------------------------------- 分类排行 ------------------------------- */
 
 @Composable
 private fun CategoryRankingCard(
@@ -702,8 +696,6 @@ private fun RankingRow(
     }
 }
 
-/* -------------------------------- 收支趋势 ------------------------------- */
-
 @Composable
 private fun TrendCard(stats: StatsBundle, selectedIndex: Int?, onSelect: (Int?) -> Unit) {
     StatsCard(
@@ -729,8 +721,6 @@ private fun TrendCard(stats: StatsBundle, selectedIndex: Int?, onSelect: (Int?) 
         DualBarChart(stats.trendBuckets, selectedIndex, onSelect)
     }
 }
-
-/* -------------------------------- 累计结余 ------------------------------- */
 
 @Composable
 private fun BalanceCard(stats: StatsBundle, selectedIndex: Int?, onSelect: (Int?) -> Unit) {
@@ -764,8 +754,6 @@ private fun BalanceCard(stats: StatsBundle, selectedIndex: Int?, onSelect: (Int?
         CumulativeChart(stats.trendBuckets, stats.cumulative, selectedIndex, onSelect)
     }
 }
-
-/* -------------------------------- 收支对比 ------------------------------- */
 
 @Composable
 private fun ComparisonCard(stats: StatsBundle) {
@@ -894,8 +882,6 @@ private fun DeltaBadge(current: Long, previous: Long, isExpense: Boolean) {
     )
 }
 
-/* -------------------------------- 星期分布 ------------------------------- */
-
 @Composable
 private fun WeekdayCard(stats: StatsBundle) {
     val maxIndex = stats.weekdayExpense.indices.maxByOrNull { stats.weekdayExpense[it] } ?: -1
@@ -928,8 +914,6 @@ private fun WeekdayCard(stats: StatsBundle) {
     }
 }
 
-/* -------------------------------- 账单汇总 ------------------------------- */
-
 @Composable
 private fun SummaryCard(stats: StatsBundle, showEmpty: Boolean) {
     StatsCard(
@@ -961,8 +945,6 @@ private fun unitLabel(stats: StatsBundle): String = when (stats.unit) {
     app.fen.data.BucketUnit.MONTH -> "月"
     app.fen.data.BucketUnit.YEAR -> "年"
 }
-
-/* --------------------------------- 小组件 -------------------------------- */
 
 @Composable
 private fun TypeToggle(type: TxType, onChange: (TxType) -> Unit) {

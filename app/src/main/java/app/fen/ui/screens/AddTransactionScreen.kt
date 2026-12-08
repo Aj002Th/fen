@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -55,6 +54,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -80,8 +82,10 @@ import app.fen.util.parseAmountToMinor
 import app.fen.util.toAmountInput
 import app.fen.util.toLocalDateTime
 import app.fen.ui.icons.FenIcons
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -115,25 +119,27 @@ fun AddTransactionScreen(
     val initialCategory = remember(snapshot.categories, initial, draft) {
         baseCategoryId?.let { id -> snapshot.categories.firstOrNull { it.id == id } }
     }
-    var type by remember(initial, draft) { mutableStateOf(baseType) }
-    var amountText by remember(initial, draft) {
+    var type by rememberSaveable(initial, draft) { mutableStateOf(baseType) }
+    var amountText by rememberSaveable(initial, draft) {
         mutableStateOf(if (baseAmount > 0) baseAmount.toAmountInput() else "")
     }
-    var amountTouched by remember(initial, draft) { mutableStateOf(false) }
-    var note by remember(initial, draft) { mutableStateOf(baseNote) }
-    var dateTime by remember(initial, draft) {
-        mutableStateOf(baseTime?.toLocalDateTime() ?: LocalDateTime.now())
+    var amountTouched by rememberSaveable(initial, draft) { mutableStateOf(false) }
+    var note by rememberSaveable(initial, draft) { mutableStateOf(baseNote) }
+    var dateTimeMillis by rememberSaveable(initial, draft) {
+        mutableLongStateOf(baseTime ?: System.currentTimeMillis())
     }
-    var categoryId by remember(initial, draft) { mutableStateOf(initialCategory?.id) }
-    var showPicker by remember { mutableStateOf(false) }
+    val dateTime = remember(dateTimeMillis) {
+        Instant.ofEpochMilli(dateTimeMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    }
+    var categoryId by rememberSaveable(initial, draft) { mutableStateOf(initialCategory?.id) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     var noteFocused by remember { mutableStateOf(false) }
-    var hint by remember { mutableStateOf<String?>(null) }
+    var hint by rememberSaveable { mutableStateOf<String?>(null) }
 
     val accent = if (type == TxType.EXPENSE) Fen.colors.expense else Fen.colors.income
     val categories = remember(snapshot.categories, type) {
         snapshot.categories.filter { it.type == type }.sortedBy { it.sortOrder }
     }
-    // 与手工记账完全一致：分类为空时默认选中第一个，保证「完成」始终可用。
     val selectedCategoryId = categories.firstOrNull { it.id == categoryId }?.id
         ?: categories.firstOrNull()?.id
     val suggestions = remember(
@@ -150,7 +156,6 @@ fun AddTransactionScreen(
     val imeVisible = WindowInsets.isImeVisible
     var imeWasVisible by remember { mutableStateOf(false) }
 
-    // 用户按返回键收起系统键盘时，备注框可能仍持有焦点；清掉焦点让数字键盘回来。
     LaunchedEffect(imeVisible) {
         if (imeVisible) {
             imeWasVisible = true
@@ -179,7 +184,6 @@ fun AddTransactionScreen(
     val amountMinor = parseAmountToMinor(amountText)
     val canSave = amountMinor > 0 && selectedCategoryId != null
 
-    // 点金额、分类、日期等区域时收起系统键盘，恢复自带数字键盘。
     fun dismissNoteFocus() {
         if (noteFocused) noteFocused = false
         focusManager.clearFocus()
@@ -252,7 +256,6 @@ fun AddTransactionScreen(
 
             Spacer(Modifier.height(6.dp))
 
-            // 只有分类区域可以滚动；底部滚到底部会淡出，提示还有内容
             Box(
                 Modifier
                     .weight(1f)
@@ -499,7 +502,10 @@ fun AddTransactionScreen(
             initial = dateTime,
             onDismiss = { showPicker = false },
             onConfirm = { picked ->
-                dateTime = picked
+                dateTimeMillis = picked
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
                 showPicker = false
             },
         )
@@ -634,11 +640,8 @@ private fun formatDateTime(dateTime: LocalDateTime): String {
     }
 }
 
-
-
 private data class Suggestion(val category: Category, val amount: Long)
 
-/** 近 30 天出现次数 >= 3 的分类，按「次数 - 3×降权次数」排序；不足 3 个时用最近记录补齐 */
 private fun buildSuggestions(
     snapshot: Snapshot,
     type: TxType,
@@ -681,6 +684,3 @@ private fun median(values: List<Long>): Long {
     val mid = sorted.size / 2
     return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
 }
-
-
-

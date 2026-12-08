@@ -39,7 +39,6 @@ data class UpdateUiState(
     val error: String? = null,
 )
 
-/** 关于页「检查更新」的副标题：静止状态不复述版本号，避免同一页出现两次版本。 */
 fun aboutUpdateSubtitle(state: UpdateUiState): String = when (state.phase) {
     UpdatePhase.Checking -> "正在检查…"
     UpdatePhase.Available ->
@@ -49,11 +48,9 @@ fun aboutUpdateSubtitle(state: UpdateUiState): String = when (state.phase) {
     else -> "检查是否有新版本"
 }
 
-/** 设置页与关于页的红点：只在已发现可下载的新版本时亮。 */
 fun hasAvailableUpdate(state: UpdateUiState): Boolean =
     state.phase == UpdatePhase.Available
 
-/** 用户离开应用再回来后该做什么。 */
 enum class ResumeAction {
     ResumeInstall,
     ResetInstalling,
@@ -87,13 +84,11 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     )
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
-    /** 开发版与正式版签名、包名不同，装不上正式包。 */
     val isDevBuild: Boolean = BuildConfig.FEN_VARIANT != "prod"
 
     private var downloadJob: Job? = null
     private var pendingInstall: File? = null
 
-    /** 启动时静默检查：失败不打扰用户。 */
     fun checkOnStart() {
         if (!canStartCheck()) return
         viewModelScope.launch {
@@ -101,7 +96,6 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 点击「检查更新」：先秒显缓存结果，再在后台刷新。 */
     fun openAndCheck() {
         val allowed = canStartCheck()
         val cached = checker.cachedNewer()
@@ -228,7 +222,6 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 用户离开应用再回来后继续安装，或从「正在安装」复位。 */
     fun resumeAfterPermission() {
         val app = getApplication<Application>()
         when (resumeAction(_state.value.phase, UpdateInstaller.canInstall(app))) {

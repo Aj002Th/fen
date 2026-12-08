@@ -32,7 +32,7 @@
 固定语义色通过 `FenAccent` 获取，不随主题变化：分类、功能图标、来源品牌。
 
 - 图标蓝用 `FenAccent.blue`（#3E8BF2），**不要**用 `link` 当图标底色。
-- 分类/品牌色：`FenAccent.red / blue / green / amber / purple / pink / cyan / gray / orange / slate`。
+- 分类/品牌色：`FenAccent.red / blue / green / amber / purple / cyan / gray`。
 - 在任意彩色底上放文字或图标时，用 `readableOn(color)`，不要硬编码白字。
 
 金额颜色：
@@ -62,10 +62,10 @@
 见 `FenSpacing` / `FenSize`：
 
 - 页面水平内边距：`screenH = 20dp`
+- 大屏页面内容最大宽度：`contentMaxWidth = 720dp`，超过后居中，不把卡片拉满整块平板
 - 页面顶部：`screenTop = 10dp`
 - 页面底部：`screenBottom = 32dp`；有悬浮底栏时 `screenBottomWithBar = 96dp`
 - 分组间距：`sectionTop = 20dp`
-- 卡片内边距：`cardPadding = 18dp`
 - 设置行：水平 14dp、垂直 12dp
 - 主按钮高：52dp；紧凑按钮 50dp；圆形图标按钮 40dp；图标底 36/40dp
 - 行内图标 18–20dp；返回箭头 40dp 圆钮
@@ -202,8 +202,10 @@ FenState(
 - `AmountText`：大金额 + ¥ 前缀
 - `IconBadge` / `ImageBadge` / `CircleAction`
 - `SearchField`
+- `FenTextField`：统一输入框，field 14dp 圆角；备份、导入、MCP 等表单不再直接用 Material `OutlinedTextField`
 - `DayHeader` / `TransactionRow`
 - `FenSwitch`
+- `FenDragHandle`：可排序列表统一使用，36dp 无底色 + DragIndicator
 - `FenState` / `EmptyState`（空态、错误、完成）
 - `StatsCard` / `MetricTile` / `DonutLegend`
 - `RowDivider(startInset = 64.dp)`：设置行；`70.dp`：交易行
@@ -245,6 +247,7 @@ LazyColumn(
 - **全局动作**：两个根页右上角都放「搜索 + 设置」，不要只在一页提供。
 - **交易行**：明细和搜索结果统一「点按编辑、长按删除」；不可点的行不要放箭头。
 - **长按**：只用于交易行删除，其它列表不新增长按隐藏操作。
+- **拖动排序**：分类管理、统计看板等可排序列表统一用 `FenDragHandle`，不要各页自己画抓手。
 - **空态动作**：能直接下一步的空态必须带动作，例如「记一笔」「清除筛选」「去导入」。
 - **删除/清空/重置/关闭同步**：必须二次确认；不可逆操作 `destructive = true`；文案写清后果。
 - **底部弹层**：选择类用 `FenSheet`；多选用 `FenChip`；单选可用 `FenRow(showChevron = false) + Check`。
@@ -255,6 +258,7 @@ LazyColumn(
 - **触感**：FAB、危险确认、保存成功、数字键盘用确认触感；普通行点击不加。
 - **撤销**：删除使用二次确认，不再叠加 Snackbar 撤销，避免两套机制。
 - **返回**：二级页系统返回 + 顶部圆形返回；根页返回退出应用。
+- **系统返回动画**：Manifest 保持 `enableOnBackInvokedCallback="false"`，返回统一走 NavHost 的左右 slide + fade。不要直接打开系统 predictive back：它会让整块 Activity 缩放，与 FenMotion 的页面滑动冲突；要做时必须先给 NavHost 接入 predictive 进度。
 
 ## 8. 文案
 
@@ -274,7 +278,7 @@ LazyColumn(
 
 - `Color(0x...)` / `Color.White` / `Color.Black` 出现在 `theme/` 之外。
 - `RoundedCornerShape(16.dp)` 这类裸数字；必须用 `FenRadius`。
-- 直接使用 Material `AlertDialog`、`ModalBottomSheet`、`Button`、`TextButton`。
+- 直接使用 Material `AlertDialog`、`ModalBottomSheet`、`Button`、`TextButton`、`Checkbox`、`OutlinedTextField`。
 - 在页面里复制 `SettingItem` / `AboutRow` / `SearchRow` / `DayHeader` / `SelectChip`。
 - 同一角色同时存在 22/24、16/18 两种圆角。
 - 把 `link` 蓝当图标底色。
@@ -282,7 +286,7 @@ LazyColumn(
 
 ## 10. 自动守卫
 
-`app/src/test/java/app/fen/ui/UiStyleGuardTest.kt` 会扫描 `ui/` 源码，发现裸颜色、裸圆角、`AlertDialog`、`ModalBottomSheet` 就失败。
+`app/src/test/java/app/fen/ui/UiStyleGuardTest.kt` 会扫描 `app/src/main/java/app/fen` 下的全部 Kotlin 源码，发现裸颜色、裸圆角、Material `AlertDialog`/`ModalBottomSheet`/`Button`/`TextButton`/`Checkbox`、直接 `OutlinedTextField` 或图标库引用就失败。
 
 ```bash
 ./gradlew :app:testDebugUnitTest

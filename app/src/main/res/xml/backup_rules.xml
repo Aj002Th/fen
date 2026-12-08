@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+
+
+    <exclude domain="sharedpref" path="fen_sync_secrets.xml" />
+    <exclude domain="sharedpref" path="fen_sync.xml" />
+    <exclude domain="sharedpref" path="fen_sync_settings.xml" />
+    <exclude domain="file" path="fen_sync_base.json" />
     <exclude domain="sharedpref" path="fen_mcp.xml" />
     <exclude domain="database" path="mcp_audit.db" />
 </full-backup-content>

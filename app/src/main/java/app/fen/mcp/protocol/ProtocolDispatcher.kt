@@ -6,7 +6,6 @@ import app.fen.mcp.RpcOutcome
 import app.fen.mcp.tools.ToolDescriptor
 import app.fen.mcp.tools.ToolResult
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray

@@ -35,10 +35,6 @@ data class Summary(
     val groups: List<GroupTotal>,
 )
 
-/**
- * totals 永远包含收支两侧，不受 [type] 影响；[type] 只过滤 groups。
- * previous 由调用方给区间（month 请求传上一个自然月），否则按等长区间向前推。
- */
 fun summarize(
     txs: List<Tx>,
     categories: List<Category>,

@@ -40,25 +40,25 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -81,8 +81,7 @@ import app.fen.autobook.capture.BatchSelection
 import app.fen.autobook.capture.ImageImportState
 import app.fen.autobook.classify.DuplicateDetector
 import app.fen.autobook.model.ParsedBill
-import app.fen.autobook.ui.BatchConfirmSheet
-import app.fen.data.Tx
+import app.fen.ui.components.BatchConfirmSheet
 import app.fen.data.TxType
 import app.fen.ui.screens.AddTransactionScreen
 import app.fen.ui.screens.AboutScreen
@@ -106,6 +105,7 @@ import app.fen.ui.theme.FenTheme
 import app.fen.util.fenTapHaptic
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenAccent
+import app.fen.ui.theme.FenSize
 import app.fen.update.UpdateViewModel
 import app.fen.update.hasAvailableUpdate
 import app.fen.ui.components.FenCard
@@ -125,6 +125,29 @@ private data class DraftSave(
     val occurredAt: Long,
 )
 
+private val DraftSaveSaver: Saver<DraftSave?, ArrayList<Any>> = Saver(
+    save = { save ->
+        if (save == null) arrayListOf()
+        else arrayListOf(
+            save.type.name,
+            save.amountMinor,
+            save.categoryId ?: "",
+            save.note,
+            save.occurredAt,
+        )
+    },
+    restore = { values ->
+        if (values.isEmpty()) null
+        else DraftSave(
+            type = TxType.valueOf(values[0] as String),
+            amountMinor = values[1] as Long,
+            categoryId = (values[2] as String).takeIf { it.isNotEmpty() },
+            note = values[3] as String,
+            occurredAt = values[4] as Long,
+        )
+    },
+)
+
 private fun tabIndex(entry: NavBackStackEntry?): Int? = when (entry?.destination?.route) {
     "bills" -> 0
     "stats" -> 1
@@ -137,7 +160,6 @@ private fun tabForward(initial: NavBackStackEntry, target: NavBackStackEntry): B
     return if (from != null && to != null) to > from else true
 }
 
-/** 返回 null 时交给 NavHost 的横滑；根页互切仍然瞬间切换。 */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.rootEnterOrNone(
     isPop: Boolean,
 ): EnterTransition? =
@@ -165,13 +187,40 @@ fun FenRoot(
     viewModel: FenViewModel = viewModel(),
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val ready by viewModel.ready.collectAsStateWithLifecycle()
     val darkTheme = when (themeMode) {
         1 -> false
         2 -> true
         else -> isSystemInDarkTheme()
     }
     FenTheme(darkTheme = darkTheme) {
-        FenContent(viewModel, openMcpRequest, onMcpOpened)
+        if (ready) {
+            FenContent(viewModel, openMcpRequest, onMcpOpened)
+        } else {
+            FenLoading()
+        }
+    }
+}
+
+@Composable
+private fun FenLoading() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Fen.colors.bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                color = Fen.colors.ink,
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "正在打开账本…",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Fen.colors.inkSoft,
+            )
+        }
     }
 }
 
@@ -189,7 +238,6 @@ private fun FenContent(
     val month by viewModel.month.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val autoPopupEnabled by viewModel.autoPopupEnabled.collectAsStateWithLifecycle()
-    val hiddenSuggestions by viewModel.hiddenSuggestions.collectAsStateWithLifecycle()
     val penalties by viewModel.suggestionPenalties.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val statsMode by viewModel.statsMode.collectAsStateWithLifecycle()
@@ -219,16 +267,27 @@ private fun FenContent(
             onMcpOpened()
         }
     }
-    var showAdd by remember { mutableStateOf(false) }
-    var editingTx by remember { mutableStateOf<Tx?>(null) }
-    var draftBill by remember { mutableStateOf<ParsedBill?>(null) }
-    var draftOpenedAt by remember { mutableStateOf(0L) }
-    var batchItems by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
-    var batchSelected by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    var batchEditIndex by remember { mutableStateOf<Int?>(null) }
-    var pendingDraftSave by remember { mutableStateOf<DraftSave?>(null) }
-    var showDuplicateDialog by remember { mutableStateOf(false) }
-    var devUnlocked by remember { mutableStateOf(false) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var editingTxId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingTx = remember(snapshot.transactions, editingTxId) {
+        editingTxId?.let { id -> snapshot.transactions.firstOrNull { it.id == id } }
+    }
+    var draftBill by rememberSaveable(stateSaver = ParsedBillSaver) {
+        mutableStateOf<ParsedBill?>(null)
+    }
+    var draftOpenedAt by rememberSaveable { mutableLongStateOf(0L) }
+    var batchItems by rememberSaveable(stateSaver = BatchItemsSaver) {
+        mutableStateOf(emptyList<BatchItem>())
+    }
+    var batchSelected by rememberSaveable(stateSaver = BatchSelectedSaver) {
+        mutableStateOf<Set<Int>>(emptySet())
+    }
+    var batchEditIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var pendingDraftSave by rememberSaveable(stateSaver = DraftSaveSaver) {
+        mutableStateOf<DraftSave?>(null)
+    }
+    var showDuplicateDialog by rememberSaveable { mutableStateOf(false) }
+    var devUnlocked by rememberSaveable { mutableStateOf(false) }
     val addOffset = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val smartImport = remember(context) { (context.applicationContext as FenApp).imageImport }
@@ -246,16 +305,20 @@ private fun FenContent(
     LaunchedEffect(smartImportState) {
         when (val current = smartImportState) {
             is ImageImportState.Error -> {
-                android.util.Log.w("SmartImport", "state error=${current.message}")
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.w("SmartImport", "state error=${current.message}")
+                }
                 Toast.makeText(context, current.message, Toast.LENGTH_SHORT).show()
                 smartImport.consume()
             }
 
             is ImageImportState.Ready -> {
-                android.util.Log.d(
-                    "SmartImport",
-                    "ready amount=${current.bill.amountMinor} merchant=${current.bill.merchant}",
-                )
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.d(
+                        "SmartImport",
+                        "ready amount=${current.bill.amountMinor} merchant=${current.bill.merchant}",
+                    )
+                }
                 batchItems = emptyList()
                 batchSelected = emptySet()
                 batchEditIndex = null
@@ -291,7 +354,6 @@ private fun FenContent(
         }
         pendingDraftSave = null
         showDuplicateDialog = false
-        // 「再记一笔」保留当前确认页继续录，与手工记账一致；正常保存才关闭。
         if (!andContinue) {
             scope.launch {
                 addOffset.animateTo(1f, fenFloat)
@@ -324,6 +386,7 @@ private fun FenContent(
     suspend fun dismissAdd() {
         addOffset.animateTo(1f, fenFloat)
         showAdd = false
+        editingTxId = null
     }
 
     PredictiveBackHandler(enabled = showAdd) { progress ->
@@ -337,8 +400,9 @@ private fun FenContent(
 
     BackHandler(enabled = draftBill != null) {
         val age = System.currentTimeMillis() - draftOpenedAt
-        android.util.Log.d("SmartImport", "back draftAge=$age")
-        // 相册/分享返回时可能补发一次 BACK，刚打开时忽略，避免把 draft 立刻清掉。
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d("SmartImport", "back draftAge=$age")
+        }
         if (age >= 800) {
             dismissDraft()
         }
@@ -350,7 +414,6 @@ private fun FenContent(
 
     LaunchedEffect(showAdd, draftBill, batchEditIndex) {
         if (showAdd || draftBill != null || batchEditIndex != null) {
-            // 从搜索页/备注框进入记账层时先收键盘，避免 IME 把底部按钮挤扁。
             focusManager.clearFocus()
             keyboard?.hide()
             addOffset.animateTo(0f, fenFloat)
@@ -393,7 +456,7 @@ private fun FenContent(
                             }
                         },
                         onAdd = {
-                            editingTx = null
+                            editingTxId = null
                             showAdd = true
                         },                    )
                 }
@@ -430,13 +493,13 @@ private fun FenContent(
                             onToday = { viewModel.jumpTo(java.time.YearMonth.now()) },
                             onDelete = viewModel::delete,
                             onEdit = { tx ->
-                                editingTx = tx
+                                editingTxId = tx.id
                                 showAdd = true
                             },
                             onOpenSearch = { navController.navigate("search") },
                             onOpenSettings = { navController.navigate("settings") },
                             onAdd = {
-                                editingTx = null
+                                editingTxId = null
                                 showAdd = true
                             },
                         )
@@ -507,7 +570,7 @@ private fun FenContent(
                             onClearHistory = viewModel::clearSearchHistory,
                             onBack = { navController.popBackStack() },
                             onEdit = { tx ->
-                                editingTx = tx
+                                editingTxId = tx.id
                                 showAdd = true
                             },
                             onDelete = viewModel::delete,
@@ -781,8 +844,7 @@ private fun FenContent(
             )
         }
 
-        val readyBatch = smartImportState as? ImageImportState.ReadyBatch
-        if (readyBatch != null && batchEditIndex == null && batchItems.isNotEmpty()) {
+        if (batchEditIndex == null && batchItems.isNotEmpty()) {
             BatchConfirmSheet(
                 items = batchItems,
                 categories = snapshot.categories,
@@ -864,22 +926,34 @@ private fun FenContent(
 
 @Composable
 private fun FenPage(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Fen.colors.bg)) {
-        content()
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(Fen.colors.bg),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val contentWidth = minOf(maxWidth, FenSize.contentMaxWidth)
+        Box(Modifier.width(contentWidth).fillMaxHeight()) {
+            content()
+        }
     }
 }
 
 @Composable
 private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAdd: () -> Unit) {
     val view = LocalView.current
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        val barWidth = minOf(maxWidth, FenSize.contentMaxWidth)
+        Row(
+            modifier = Modifier
+                .width(barWidth)
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
             shape = RoundedCornerShape(FenRadius.sheet),
             color = Fen.colors.surface,
             modifier = Modifier.weight(1f),
@@ -967,6 +1041,6 @@ private fun FenBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onAd
                 modifier = Modifier.size(28.dp),
             )
         }
+        }
     }
 }
-

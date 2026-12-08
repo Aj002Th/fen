@@ -32,9 +32,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 class WriteService(
@@ -539,8 +537,8 @@ class WriteService(
         ToolResult.Error("NOT_FOUND", message, details as? JsonObject)
 
     private companion object {
-        const val MIN_TIME = 946_684_800_000L // 2000-01-01
-        const val MAX_TIME = 4_102_444_800_000L // 2100-01-01
+        const val MIN_TIME = 946_684_800_000L
+        const val MAX_TIME = 4_102_444_800_000L
         const val MAX_CATEGORY_NAME = 8
     }
 }

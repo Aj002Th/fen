@@ -15,10 +15,6 @@ import androidx.compose.ui.unit.dp
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 
-/**
- * 标准白色卡片。内容卡用 [FenRadius.card]，小列表卡/内嵌面板用 [FenRadius.tile]。
- * 页面里不要再直接写 Surface + RoundedCornerShape。
- */
 @Composable
 fun FenCard(
     modifier: Modifier = Modifier,

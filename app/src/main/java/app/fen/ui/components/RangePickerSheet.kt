@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,12 +37,6 @@ import app.fen.ui.theme.FenSpacing
 import java.time.LocalDate
 import java.time.YearMonth
 
-/**
- * 统计范围选择：开始/结束两个字段 + 区间日历。
- *
- * 点哪个字段就改哪个日期，状态始终可见；选完开始会自动切到结束，
- * 但日历停在原地，方便就近选终点。月份导航见 [CalendarNavigator]。
- */
 @Composable
 fun StatsRangePickerSheet(
     initialStart: LocalDate,
@@ -69,11 +62,9 @@ fun StatsRangePickerSheet(
 
     fun applyDate(date: LocalDate) {
         if (editingEnd) {
-            // 结束不能早于开始；更早的日期在日历上也不可选
             if (date < start) return
             end = date
         } else {
-            // 开始晚于结束时，结束跟着后移，保持区间合法
             start = date
             if (end < start) end = start
             editingEnd = true
@@ -255,13 +246,12 @@ private fun RangeCalendarGrid(
     val firstDay = month.atDay(1)
     val leading = (firstDay.dayOfWeek.value + 6) % 7
     val days = month.lengthOfMonth()
-    val rows = (leading + days + 6) / 7
     val today = LocalDate.now()
     val activeText = Fen.colors.onInk
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        repeat(rows) { row ->
-            Row(Modifier.fillMaxWidth()) {
+        repeat(6) { row ->
+            Row(Modifier.fillMaxWidth().height(40.dp)) {
                 repeat(7) { col ->
                     val index = row * 7 + col
                     val dayNumber = index - leading + 1

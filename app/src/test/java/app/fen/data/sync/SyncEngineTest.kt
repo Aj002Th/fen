@@ -240,7 +240,6 @@ class SyncEngineTest {
 
         assertEquals(1, store.uploads)
         assertFalse(state.dirty)
-        // 用户选的是「仍要上传」：云端应当变成空的本地账本，不能被合并填回来。
         val uploaded = SyncCrypto.decrypt(store.file!!, key).payload
         assertTrue(uploaded.transactions.isEmpty())
         assertNull(repo.applied)
@@ -329,6 +328,8 @@ class SyncEngineTest {
         }
 
         override fun stampLegacy(now: Long) = Unit
+
+        override fun prune(now: Long) = Unit
     }
 
     private class FakeState : SyncStateStore {
@@ -342,6 +343,7 @@ class SyncEngineTest {
         override var lastSyncAt = 0L
         override var salt: ByteArray? = null
         override var iterations = 1000
+        override var lastGeneration = 0
         override var requireShrinkCheck = false
         private var basePayload: SyncPayload? = null
 

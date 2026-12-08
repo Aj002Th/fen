@@ -33,7 +33,7 @@
 
 ## 隐私
 
-应用只申请检查更新与云端同步所需的网络、安装权限。默认不联网：启动时（最多每小时一次）或你点击检查更新时访问 GitHub Release；只有你主动开启云端同步后，才会连接你填写的 WebDAV。账单默认只写入应用私有目录；云端上传的是整份加密文件，网盘上看不到账，同步密码与网盘密码只留在本机。本地 MCP 只在你开启后、于同一局域网内提供访问。导出和备份文件由你自行选择保存位置。
+应用只申请检查更新与云端同步所需的网络、安装权限。默认不联网：启动时（最多每小时一次）或你点击检查更新时访问 GitHub Release；只有你主动开启云端同步后，才会连接你填写的 WebDAV。账单默认只写入应用私有目录；云端上传的是整份加密文件，网盘上看不到账，同步密码与网盘密码只留在本机。本地 MCP 只在你开启后、于同一局域网内提供访问。导出和备份文件由你自行选择保存位置。系统备份/换机可能包含本机账本，Fen 不会主动上传；要绝对只在本机，可在系统设置里关闭 Fen 的备份。
 
 ## 构建
 
@@ -58,7 +58,21 @@ gradlew.bat :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
 ```
 
+运行 Compose 组件测试（需要已启动的模拟器或真机）：
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
 界面规范见 [UI_GUIDELINES.md](UI_GUIDELINES.md)：颜色、圆角、间距、组件与交互都以那份文档为准。
+
+## 分支与发布
+
+- `master`：发版分支，只接受来自 `dev` 的发布 PR。
+- `dev`：集成分支，日常功能、修复和杂务 PR 都合并到这里。
+- 功能分支从最新 `origin/dev` 拉出，开发版包名为 `app.fen.dev.<分支名>`；`dev` 自己的集成版是 `app.fen.dev.dev`。
+- 发版：`release/x.y.z` 从 `dev` 拉出并只修改 `version.properties`，先合并回 `dev`；确认后开 `dev → master` PR，合并到 `master` 后由 Release workflow 构建、打 tag 并发布。
+- 正式版 `app.fen` 只在明确发版时更新。
 
 ## 技术栈
 

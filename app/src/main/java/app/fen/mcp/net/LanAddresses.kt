@@ -8,12 +8,6 @@ data class LanCandidate(
     val isWifi: Boolean,
 )
 
-/**
- * 只保留真正能被电脑访问的局域网地址：
- * - 排除 127/8、tun（VPN）、rmnet/ccmni（蜂窝）、p2p 等接口
- * - 有 wlan 时只返回 wlan；否则退回 eth/usb/rndis
- * - 同类型内按 192.168 > 10 > 172.16-31 排序
- */
 fun selectLanAddresses(candidates: List<LanCandidate>): List<String> {
     val lan = candidates.filter { isLanInterface(it.interfaceName) && isPrivateIpv4(it.hostAddress) }
     val wifi = lan.filter { it.isWifi }

@@ -83,10 +83,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/**
- * 支付完成后的悬浮记账表单。字段只保留 Fen 的核心模型：
- * 支出/收入、金额、分类、备注、时间。所有内容都由用户手动填写。
- */
 @Composable
 fun QuickBookkeepingOverlay(
     snapshot: Snapshot,

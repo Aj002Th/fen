@@ -1,13 +1,5 @@
 package app.fen.data.exchange
 
-/**
- * 金额文本 → 「分」。
- *
- * 兼容 iCost / 银行 / Excel 常见写法：`-21`、`1,234.5`、`¥ 12.34`、`12.34元`、
- * `(12.34)`（会计负数）、全角逗号、不换行空格。无法解析时返回 null。
- *
- * 小数超过 2 位时截断（不四舍五入），与 Fen 的「分」精度保持一致。
- */
 fun parseMoneyToMinor(raw: String): Long? {
     var text = raw.trim()
     if (text.isEmpty()) return null
@@ -48,7 +40,6 @@ fun parseMoneyToMinor(raw: String): Long? {
     return if (negative) -minor else minor
 }
 
-/** 分 → 无符号两位小数字符串，如 2100 → "21.00"。 */
 fun minorToPlainText(minor: Long): String {
     val abs = kotlin.math.abs(minor)
     return "${abs / 100}.${(abs % 100).toString().padStart(2, '0')}"

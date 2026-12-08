@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fen.ui.theme.Fen
-import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSize
 import app.fen.ui.theme.FenSpacing
 import app.fen.ui.theme.money
@@ -40,10 +36,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.YearMonth
 
-/**
- * 自绘的日期 + 时间选择器，替代系统 / M3 默认弹窗。
- * 结构：月份导航 → 日历网格 → 时间调节 → 快捷时间 → 取消/确定。
- */
 @Composable
 fun DateTimePickerSheet(
     initial: LocalDateTime,
@@ -60,9 +52,6 @@ fun DateTimePickerSheet(
     }
 }
 
-/**
- * 与 [DateTimePickerSheet] 相同的内容，但可以嵌在悬浮窗里直接显示（不创建 Dialog）。
- */
 @Composable
 fun DateTimePickerContent(
     initial: LocalDateTime,
@@ -188,7 +177,7 @@ fun DateTimePickerContent(
 @Composable
 private fun CalendarGrid(month: YearMonth, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
     val firstDay = month.atDay(1)
-    val leading = (firstDay.dayOfWeek.value + 6) % 7 // 周一 = 0
+    val leading = (firstDay.dayOfWeek.value + 6) % 7
     val days = month.lengthOfMonth()
     val cells = leading + days
     val rows = (cells + 6) / 7
@@ -286,5 +275,3 @@ private fun RowScope.QuickTime(label: String, onClick: () -> Unit) {
         modifier = Modifier.weight(1f).height(34.dp),
     )
 }
-
-

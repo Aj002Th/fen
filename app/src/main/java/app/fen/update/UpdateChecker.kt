@@ -5,25 +5,21 @@ import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 检查结果。`stale` 表示这次是凭上次的缓存顶上的。 */
 sealed interface UpdateCheck {
     data class Available(val release: UpdateRelease, val stale: Boolean) : UpdateCheck
     data class UpToDate(val stale: Boolean) : UpdateCheck
     data class Failed(val message: String, val cached: UpdateRelease?) : UpdateCheck
 }
 
-/** 从 GitHub（或调试源）取最新 release。 */
 interface ReleaseSource {
     suspend fun fetchLatest(): Result<UpdateRelease>
 }
 
-/** 检查器所需的持久化能力。 */
 interface UpdateStore {
     var lastCheckAt: Long
     var cachedReleaseJson: String
 }
 
-/** 把检查结果落到现有偏好设置里。 */
 class AppPrefsUpdateStore(private val prefs: AppPrefs) : UpdateStore {
     override var lastCheckAt: Long
         get() = prefs.lastUpdateCheckAt
@@ -38,10 +34,6 @@ class AppPrefsUpdateStore(private val prefs: AppPrefs) : UpdateStore {
         }
 }
 
-/**
- * 比较本地版本与远端 release：最多每 [THROTTLE_MS] 联网一次，
- * 失败时退回缓存，手动检查（force）总是联网。
- */
 class UpdateChecker(
     private val source: ReleaseSource,
     private val store: UpdateStore,
@@ -57,7 +49,6 @@ class UpdateChecker(
         .takeIf { it.isNotBlank() }
         ?.let { ReleaseJson.parse(it) }
 
-    /** 缓存里比本地新的版本；用于打开弹层时先秒显结果。 */
     fun cachedNewer(): UpdateRelease? =
         cached()?.takeIf { UpdateVersion.isNewer(it.version, localVersion) }
 
@@ -104,10 +95,6 @@ class UpdateChecker(
         )
     }
 
-    /**
-     * 缓存的是原始 release JSON，但 [ReleaseSource] 只回传解析后的模型，
-     * 所以这里保存一份等价的最小 JSON，够 [cached] 还原。
-     */
     private fun serialize(release: UpdateRelease): String {
         val assets = JSONArray()
         assets.put(

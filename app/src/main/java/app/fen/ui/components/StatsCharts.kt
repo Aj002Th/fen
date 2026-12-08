@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +39,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,8 +56,6 @@ import app.fen.util.formatSignedMoney
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
-
-/* --------------------------------- 容器 --------------------------------- */
 
 @Composable
 fun StatsCard(
@@ -135,8 +134,6 @@ private fun ChartEmpty(text: String = "暂无记录") {
     }
 }
 
-/* -------------------------------- 双色柱状图 ------------------------------- */
-
 @Composable
 fun DualBarChart(
     buckets: List<StatsBucket>,
@@ -148,6 +145,11 @@ fun DualBarChart(
         return
     }
     val maxValue = buckets.maxOf { maxOf(it.expense, it.income) }.coerceAtLeast(1L)
+    val description = remember(buckets) {
+        val maxExpense = buckets.maxOfOrNull { it.expense } ?: 0L
+        val maxIncome = buckets.maxOfOrNull { it.income } ?: 0L
+        "收支柱状图，共 ${buckets.size} 个时间点；最高支出 ${formatMoney(maxExpense)}，最高收入 ${formatMoney(maxIncome)}"
+    }
     val dividerColor = Fen.colors.divider
     val selectedColor = Fen.colors.surfaceMuted.copy(alpha = 0.7f)
     val expenseColor = Fen.colors.expense
@@ -157,6 +159,7 @@ fun DualBarChart(
             Modifier
                 .fillMaxWidth()
                 .height(142.dp)
+                .semantics { contentDescription = description }
                 .pointerInput(buckets) {
                     detectTapGestures { offset ->
                         val slot = size.width.toFloat() / buckets.size
@@ -234,8 +237,6 @@ private fun labelIndices(count: Int): List<Int> = when {
 private fun sharePercent(share: Double): String =
     if (share > 0 && share < 0.01) "<1%" else "${(share * 100).roundToInt()}%"
 
-/* ------------------------------- 累计结余折线 ------------------------------ */
-
 @Composable
 fun CumulativeChart(
     buckets: List<StatsBucket>,
@@ -256,12 +257,18 @@ fun CumulativeChart(
     val cursorColor = Fen.colors.inkFaint
     val incomeColor = Fen.colors.income
     val expenseColor = Fen.colors.expense
+    val description = remember(values) {
+        val first = values.firstOrNull() ?: 0L
+        val last = values.lastOrNull() ?: 0L
+        "累计结余折线，共 ${values.size} 个时间点；从 ${formatSignedMoney(first)} 到 ${formatSignedMoney(last)}"
+    }
 
     Column {
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(124.dp)
+                .semantics { contentDescription = description }
                 .pointerInput(values) {
                     detectTapGestures { offset ->
                         val step = size.width.toFloat() / (values.size - 1).coerceAtLeast(1)
@@ -347,8 +354,6 @@ fun CumulativeChart(
     }
 }
 
-/* -------------------------------- 环形图 -------------------------------- */
-
 data class DonutEntry(
     val key: String,
     val label: String,
@@ -370,9 +375,16 @@ fun CategoryDonut(
         return
     }
     val selected = entries.firstOrNull { it.key == selectedKey }
+    val description = remember(entries, total) {
+        val parts = entries.take(4).joinToString("，") {
+            "${it.label} ${sharePercent(it.amount.toDouble() / total)}"
+        }
+        "分类占比环形图，共 ${entries.size} 类；$parts"
+    }
     Box(
         modifier = Modifier
             .size(168.dp)
+            .semantics { contentDescription = description }
             .pointerInput(entries, total) {
                 detectTapGestures { offset ->
                     val center = Offset(size.width / 2f, size.height / 2f)
@@ -504,8 +516,6 @@ fun DonutLegend(
     }
 }
 
-/* -------------------------------- 星期分布 ------------------------------- */
-
 @Composable
 fun WeekdayBars(values: List<Long>, counts: List<Int>) {
     val maxValue = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
@@ -554,8 +564,6 @@ fun WeekdayBars(values: List<Long>, counts: List<Int>) {
     }
 }
 
-/* -------------------------------- 汇总表 -------------------------------- */
-
 @Composable
 fun SummaryTable(rows: List<SummaryRow>, unit: BucketUnit) {
     if (rows.isEmpty()) {
@@ -565,7 +573,6 @@ fun SummaryTable(rows: List<SummaryRow>, unit: BucketUnit) {
     var expanded by remember(rows) { mutableStateOf(false) }
     val body = rows.dropLast(2)
     val footer = rows.takeLast(2)
-    // 超过 12 行才折叠；月视图常见 16+ 行，也会正常折叠。
     val collapsedLimit = 12
     val shownBody = if (expanded || body.size <= collapsedLimit) body else body.take(collapsedLimit)
 

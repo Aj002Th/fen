@@ -7,10 +7,6 @@ import app.fen.util.formatMoney
 
 enum class Sort { TIME_DESC, AMOUNT_DESC }
 
-/**
- * 时间边界用毫秒，和 UI 现有的筛选完全一致：
- * fromMillis 含、toMillis 含。
- */
 data class TxFilter(
     val fromMillis: Long? = null,
     val toMillis: Long? = null,
@@ -21,10 +17,6 @@ data class TxFilter(
     val maxMinor: Long? = null,
 )
 
-/**
- * UI 搜索和 MCP 工具共用的过滤口径。
- * keyword 保持 SearchScreen 现在的语义：备注、分类名、formatMoney 后的金额。
- */
 fun List<Tx>.query(
     filter: TxFilter,
     categories: Map<String, Category>,

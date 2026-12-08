@@ -47,7 +47,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.fen.ui.theme.Fen
 import app.fen.ui.theme.FenRadius
 import app.fen.ui.theme.FenSize
@@ -56,8 +55,6 @@ import app.fen.ui.theme.money
 import app.fen.ui.theme.readableOn
 import app.fen.util.formatMoney
 import app.fen.ui.icons.FenIcons
-
-/* ---------------------------------- 金额 ---------------------------------- */
 
 @Composable
 fun AmountText(
@@ -89,8 +86,6 @@ fun AmountText(
 
 private fun signedText(amount: Long): String =
     if (amount > 0) "+${formatMoney(amount)}" else formatMoney(amount)
-
-/* ---------------------------------- 图标 ---------------------------------- */
 
 @Composable
 fun IconBadge(
@@ -138,8 +133,6 @@ fun CircleAction(
     }
 }
 
-/* ---------------------------------- 标签 ---------------------------------- */
-
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
     Row(
@@ -167,7 +160,6 @@ fun RowDivider(modifier: Modifier = Modifier, startInset: Dp = 64.dp) {
     )
 }
 
-/** 8dp 小红点，用于「有新版本」。 */
 @Composable
 fun DotBadge(
     modifier: Modifier = Modifier,
@@ -183,7 +175,6 @@ fun DotBadge(
     )
 }
 
-/** 用 drawable/painter 的圆底图标，用于品牌图标这类没有 ImageVector 的场景。 */
 @Composable
 fun ImageBadge(
     painter: Painter,
@@ -207,8 +198,6 @@ fun ImageBadge(
         )
     }
 }
-
-/* ---------------------------------- 页头 ---------------------------------- */
 
 @Composable
 fun PageHeader(
@@ -341,14 +330,8 @@ fun SearchField(
     }
 }
 
-/* ---------------------------------- 空态 / 状态 ---------------------------------- */
-
 enum class FenStateTone { Neutral, Success, Error }
 
-/**
- * 统一空态/错误态/完成态：图标 + 标题 + 说明 + 可选动作。
- * 页面不要再自己拼一套空态。
- */
 @Composable
 fun FenState(
     title: String,
@@ -408,7 +391,6 @@ fun FenState(
     }
 }
 
-/** 旧调用保留，内部走 [FenState]。 */
 @Composable
 fun EmptyState(
     title: String,
@@ -427,8 +409,6 @@ fun EmptyState(
         onAction = onAction,
     )
 }
-
-/* ---------------------------------- 分段 ---------------------------------- */
 
 @Composable
 fun Segmented(
@@ -484,8 +464,6 @@ fun Segmented(
     }
 }
 
-/* ---------------------------------- 键盘 ---------------------------------- */
-
 @Composable
 fun AmountKeypad(
     onDigit: (String) -> Unit,
@@ -517,7 +495,7 @@ fun AmountKeypad(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KeyCell(".", Modifier.weight(1f)) { onDot() }
             KeyCell("0", Modifier.weight(1f)) { onDigit("0") }
-            KeyCell("⌫", Modifier.weight(1f)) { onBackspace() }
+            KeyCell("⌫", Modifier.weight(1f), contentDescription = "删除") { onBackspace() }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -558,10 +536,17 @@ fun AmountKeypad(
 }
 
 @Composable
-private fun KeyCell(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun KeyCell(
+    label: String,
+    modifier: Modifier = Modifier,
+    contentDescription: String = label,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(52.dp),
+        modifier = modifier
+            .height(52.dp)
+            .semantics { this.contentDescription = contentDescription },
         shape = RoundedCornerShape(FenRadius.tile),
         color = Fen.colors.surface,
     ) {

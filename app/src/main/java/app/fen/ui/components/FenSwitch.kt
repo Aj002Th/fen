@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import app.fen.ui.theme.Fen
 
-/** 统一 Switch 配色：浅色主题白 thumb 黑轨，深色主题深 thumb 亮轨。 */
 @Composable
 fun FenSwitch(
     checked: Boolean,

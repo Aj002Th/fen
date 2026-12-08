@@ -12,13 +12,6 @@ import okhttp3.Response
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/**
- * 一个 WebDAV 目录 + 一个固定文件名。只做下载、上传、读版本标记。
- *
- * 版本标记优先用 PROPFIND 的 getetag：有的服务（坚果云）HEAD 不返回 ETag，
- * 而 HttpURLConnection 不允许自定义 PROPFIND 方法，所以这里用 OkHttp。
- * 服务器不给 ETag 时，同步会退化成每次都先下载再合并。
- */
 class WebDavSyncStore(
     private val config: WebDavConfig,
     private val fileName: String = "fen-sync.json",
@@ -32,7 +25,6 @@ class WebDavSyncStore(
 
     private val isDirectory = !baseUrl.endsWith(".json", ignoreCase = true)
 
-    /** 用户填目录时补上固定文件名；填完整文件地址时直接用。 */
     private val fileUrl: String = if (isDirectory) "$baseUrl/$fileName" else baseUrl
 
     private val client = OkHttpClient.Builder()
@@ -51,14 +43,12 @@ class WebDavSyncStore(
     override suspend fun stat(): RemoteStat = withContext(Dispatchers.IO) {
         val dav = propfind(fileUrl, "0")
         if (dav.code in 200..299) {
-            // 有的服务器对不存在的文件回 207，而把 404 放在 propstat 里。
             if (isMissingInMultistatus(dav)) return@withContext RemoteStat(false, null)
             return@withContext RemoteStat(true, dav.etag ?: parseEtag(dav.body))
         }
         if (dav.code == HTTP_NOT_FOUND) {
             return@withContext RemoteStat(false, null)
         }
-        // 有的服务器不支持 PROPFIND，退回 HEAD。
         headStat()
     }
 
@@ -73,12 +63,6 @@ class WebDavSyncStore(
         writabilityFrom(xml)
     }
 
-    /**
-     * 看 PROPFIND 里的 current-user-privilege-set。
-     *
-     * 只有真的返回了 privilege 条目才算数：有的服务（WsgiDAV）会把没实现的属性
-     * 原样回一个 404 的空元素，元素名里也带 `privilege-set`，不能当成「有权限信息」。
-     */
     internal fun writabilityFrom(xml: String): Writability {
         val writable = Regex("<(?:\\w+:)?(write|write-content|write-properties)\\s*/>")
             .containsMatchIn(xml)
@@ -126,10 +110,6 @@ class WebDavSyncStore(
         true
     }
 
-    /**
-     * 从根到目标目录，逐级给出地址；MKCOL 一次只能建一层，父目录得先存在。
-     * 已编码的路径段原样拼接，中文不会被二次编码。
-     */
     internal fun directoryLevels(): List<String> {
         val url = baseUrl.toHttpUrlOrNull() ?: return emptyList()
         val root = url.newBuilder()
@@ -145,19 +125,15 @@ class WebDavSyncStore(
         }
     }
 
-    /** 目录已存在就跳过；不存在就 MKCOL 建这一层。 */
     private fun ensureCollection(url: String) {
         val dav = propfind(url, "0")
         when {
-            // 连不上。别把它当成「不存在」去盲建。
             dav.code == 0 -> throw IOException("连不上 WebDAV 服务器")
             dav.code in 200..299 && !isMissingInMultistatus(dav) -> {
-                // 207 说它存在，但 resourcetype 不是 collection：有同名文件挡路。
                 if (dav.code == 207 && !dav.body.contains("collection", ignoreCase = true)) {
                     throw IOException("这个地址已经有一个同名文件，没法建成目录")
                 }
             }
-            // 有的服务对已存在的目录回 405。
             dav.code == HTTP_METHOD_NOT_ALLOWED -> Unit
             else -> mkcol(url)
         }
@@ -171,7 +147,6 @@ class WebDavSyncStore(
             when {
                 response.isSuccessful -> Unit
                 response.code == HTTP_METHOD_NOT_ALLOWED -> Unit
-                // 父目录还没建出来。逐级建的顺序下一般不会走到这里。
                 response.code == HTTP_CONFLICT ->
                     throw IOException("上一层目录不存在，没法创建这一层")
                 else -> throw httpError(response.code)
@@ -236,7 +211,6 @@ class WebDavSyncStore(
     private fun etagOf(response: Response): String? {
         val etag = response.header("ETag")?.trim().orEmpty()
         if (etag.isEmpty()) return null
-        // If-Match 不接受弱校验标记，退回完整下载合并流程。
         if (etag.startsWith("W/")) return null
         return etag
     }
@@ -249,10 +223,6 @@ class WebDavSyncStore(
         else -> IOException("WebDAV 返回 $code")
     }
 
-    /**
-     * 有的 WebDAV 会在 JSON 后面补 NUL 或空白。截到最后一个 `}`，
-     * 否则解析会失败。
-     */
     private fun trimToJson(raw: String): String? {
         var text = raw.trimEnd('\u0000', ' ', '\n', '\r', '\t')
         if (text.isEmpty()) return null

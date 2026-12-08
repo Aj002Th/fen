@@ -56,7 +56,6 @@ import app.fen.ui.icons.FenIcons
 private const val GITHUB_URL = "https://github.com/Aj002Th/fen"
 internal const val DEV_UNLOCK_TAPS = 10
 
-/** 连点图标第 10 次解锁开发选项。 */
 internal fun shouldUnlockDev(taps: Int): Boolean = taps >= DEV_UNLOCK_TAPS
 
 @Composable
@@ -221,7 +220,8 @@ fun AboutScreen(
                 "联网只有两件事：检查更新（启动时最多每小时一次，或你点击检查更新时访问 GitHub 获取版本信息）；" +
                 "以及你主动开启云端同步后，连接你填写的 WebDAV。\n" +
                 "本地 MCP 只在你开启时，通过同一 WiFi 提供访问。\n" +
-                "云端文件在上传前加密，同步密码与网盘密码只留在本机。",
+                "云端文件在上传前加密，同步密码与网盘密码只留在本机。\n" +
+                "系统备份/换机可能包含本机账本；Fen 不会主动上传。要绝对只在本机，可在系统设置里关闭 Fen 的备份。",
             onDismiss = { showPrivacy = false },
             dismissText = "好的",
         )
@@ -234,6 +234,5 @@ private fun openGithub(context: Context) {
     try {
         context.startActivity(intent)
     } catch (_: Exception) {
-        // 没有浏览器时静默失败
     }
 }

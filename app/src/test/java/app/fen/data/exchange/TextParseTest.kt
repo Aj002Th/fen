@@ -42,7 +42,6 @@ class TextParseTest {
         assertEquals(LocalDateTime.of(2024, 1, 1, 0, 6), text("2024-01-01 00:06"))
         assertEquals(LocalDateTime.of(2024, 1, 1, 0, 6, 5), text("2024-01-01T00:06:05"))
         assertEquals(LocalDateTime.of(2024, 1, 1, 0, 0), text("2024/01/01"))
-        // Excel 序列号：45292 = 2024-01-01
         assertEquals(LocalDateTime.of(2024, 1, 1, 12, 0), text("45292.5"))
         assertNull(parseDateTimeToMillis("不是日期", zone))
         assertNull(parseDateTimeToMillis("", zone))

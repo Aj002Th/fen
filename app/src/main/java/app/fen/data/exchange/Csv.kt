@@ -1,9 +1,5 @@
 package app.fen.data.exchange
 
-/**
- * 极简 RFC 4180 CSV 读写。
- * 支持引号内的逗号/换行、`""` 转义、CRLF、UTF-8 BOM，以及简单的分隔符嗅探。
- */
 object Csv {
 
     fun parse(text: String, delimiter: Char? = null): Table {
@@ -60,7 +56,6 @@ object Csv {
         return text + "\r\n"
     }
 
-    /** Excel 打开中文 CSV 时最稳妥：UTF-8 BOM + CRLF。 */
     fun writeForExcel(rows: List<List<String>>): String = "\uFEFF" + write(rows)
 
     fun escape(value: String, delimiter: Char = ','): String {

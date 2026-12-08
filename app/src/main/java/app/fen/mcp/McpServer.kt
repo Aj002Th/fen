@@ -8,7 +8,6 @@ import app.fen.mcp.net.validateModernHeaders
 import app.fen.mcp.protocol.MODERN_PROTOCOL_VERSION
 import app.fen.mcp.protocol.ProtocolEra
 import app.fen.mcp.protocol.RequestHeaders
-import app.fen.mcp.protocol.RpcCall
 import app.fen.mcp.protocol.RpcCode
 import app.fen.mcp.protocol.RpcParse
 import app.fen.mcp.protocol.SUPPORTED_PROTOCOL_VERSIONS
@@ -89,7 +88,6 @@ class McpServer(
     private suspend fun handlePostUnsafe(call: ApplicationCall) {
         val headers = call.toRequestHeaders()
         val clientIp = call.request.local.remoteAddress
-
 
         validateHeaders(headers, allowedHosts())?.let { rejection ->
             onRejected(headers, clientIp, rejection.status, rejection.message)

@@ -19,10 +19,6 @@ import app.fen.data.sync.SyncedImportBatch
 import app.fen.data.sync.SyncedTx
 import java.util.UUID
 
-/**
- * 极简本地存储：手写 SQLite，避免在 AGP 9 / Kotlin 2.4 上引入注解处理器。
- * 金额统一使用「分」为单位的 Long，避免浮点误差。
- */
 class FenDb(
     context: Context,
     name: String = "fen.db",
@@ -109,6 +105,7 @@ class FenDb(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // 迁移只能按版本顺序追加；重排或改号会破坏老版本升级。
         if (oldVersion < 3) {
             db.execSQL("DROP TABLE IF EXISTS tx")
             db.execSQL("DROP TABLE IF EXISTS category")
@@ -122,7 +119,6 @@ class FenDb(
             db.execSQL("DELETE FROM category WHERE name = '其他'")
         }
         if (oldVersion < 5) {
-            // 拍平成单层：子分类的流水归到父分类，然后删掉子分类列
             db.execSQL(
                 """
                 UPDATE tx SET category_id = (
@@ -151,15 +147,10 @@ class FenDb(
             db.execSQL("DROP TABLE category")
             db.execSQL("ALTER TABLE category_new RENAME TO category")
         }
-        // master 把 v6/v7 的导入批次迁移合并成幂等检查
         ensureImportBatchSchema(db)
-        // 合并前的开发版把 v10 用作了同步表，没有 master 的 auto_map；
-        // 这里也做成幂等补齐，避免版本号撞车后图片导入缺表。
         ensureAutoMapSchema(db)
         createMcpTables(db)
 
-        // 同步从 v12 开始（master 的 v10 是 auto_map，v11 是 MCP 表）。
-        // 补列必须排在 v8/v9 之前，因为那两段会写 updated_at / updated_by。
         if (oldVersion < 12) {
             addColumnIfMissing(db, "category", "updated_at", "INTEGER NOT NULL DEFAULT 0")
             addColumnIfMissing(db, "category", "updated_by", "TEXT NOT NULL DEFAULT ''")
@@ -180,7 +171,6 @@ class FenDb(
             )
         }
         if (oldVersion < 8) {
-            // 「未分类」成为真实分类；NULL / 已删除分类的流水一并归进去
             for (type in TxType.entries) {
                 val id = ensureUncategorized(db, type, SyncStamp(0L, ""))
                 db.execSQL(
@@ -306,7 +296,6 @@ class FenDb(
         if (!exists) db.execSQL("ALTER TABLE $table ADD COLUMN $column $type")
     }
 
-    /** 补上 v9 新增的转账 / 退款。缺哪个补哪个，已有的不改。 */
     private fun addBuiltinCategories(db: SQLiteDatabase) {
         val existing = db.query(
             "category",
@@ -559,7 +548,6 @@ class FenDb(
         null,
     ).use { cursor -> if (cursor.moveToFirst()) cursor.toCategory() else null }
 
-    /** 同一类型内按给定顺序重写 sort_order；另一类型不动。只给真的挪了位置的分类记修改时间。 */
     fun reorderCategories(type: TxType, orderedIds: List<String>) {
         val db = writableDatabase
         val current = mutableMapOf<String, Int>()
@@ -603,7 +591,6 @@ class FenDb(
         }
     }
 
-    /** 把某个分类下的所有流水转移到另一个分类。被挪的流水算一次修改。 */
     fun reassignCategory(fromId: String, toId: String) {
         val now = stamp()
         writableDatabase.update(
@@ -618,7 +605,6 @@ class FenDb(
         )
     }
 
-    /** 删除分类以及它名下的所有流水 */
     fun deleteCategoryWithTransactions(id: String) {
         val db = writableDatabase
         val now = stamp()
@@ -731,12 +717,7 @@ class FenDb(
         return result
     }
 
-    /**
-     * 生成演示数据，仅用于开发与验收。
-     * 最近 [daysBack] 天，约 [count] 条，时间分布在 07:00–22:59。
-     */
     fun seedDemoData(count: Int = 400, daysBack: Int = 180) {
-        // 演示数据里额外准备几个"用户自定义"分类，方便验收分类管理后的效果
         val extras = listOf(
             Triple("咖啡", "meal", 0xFFF2A93E),
             Triple("宠物", "pet", 0xFF8B6CF2),
@@ -846,10 +827,6 @@ class FenDb(
         }
     }
 
-    /**
-     * 单事务写入一次导入：先补分类，再写流水和批次记录。
-     * 任何一行失败都整体回滚，不会留下半批数据。
-     */
     fun insertImport(newCategories: List<Category>, txs: List<Tx>, batch: ImportBatch) {
         val db = writableDatabase
         val now = stamp()
@@ -900,7 +877,6 @@ class FenDb(
         }
     }
 
-    /** 是否还有未删除的批次导入过同一个文件。 */
     fun hasImportHash(hash: String): Boolean {
         if (hash.isBlank()) return false
         readableDatabase.rawQuery(
@@ -909,7 +885,6 @@ class FenDb(
         ).use { return it.moveToFirst() }
     }
 
-    /** 删除一次导入以及它写入的全部流水 */
     fun deleteImportBatch(id: String) {
         val db = writableDatabase
         val now = stamp()
@@ -925,7 +900,6 @@ class FenDb(
         }
     }
 
-    /** 备份恢复：整体替换分类与流水（批次记录一并清空） */
     fun replaceAll(categories: List<Category>, txs: List<Tx>) {
         val db = writableDatabase
         val now = stamp()
@@ -955,7 +929,13 @@ class FenDb(
             db.delete("import_batch", null, null)
             categories.forEach { db.insertOrThrow("category", null, it.toValues(now)) }
             txs.forEach { db.insertOrThrow("tx", null, it.toValues(now)) }
-            // 备份里如果还有 category_id = NULL 的流水，也归到真实的「未分类」
+            for (type in TxType.entries) {
+                val hasCategory = db.rawQuery(
+                    "SELECT 1 FROM category WHERE type = ? LIMIT 1",
+                    arrayOf(type.name),
+                ).use { it.moveToFirst() }
+                if (!hasCategory) ensureUncategorized(db, type, now)
+            }
             for (type in TxType.entries) {
                 val hasNull = db.rawQuery(
                     "SELECT 1 FROM tx WHERE type = ? AND category_id IS NULL LIMIT 1",
@@ -975,7 +955,6 @@ class FenDb(
         }
     }
 
-    /** 确保「未分类」是一个真实分类，返回它的 id。 */
     fun ensureUncategorized(type: TxType): String = ensureUncategorized(writableDatabase, type)
 
     private fun ensureUncategorized(
@@ -1014,10 +993,6 @@ class FenDb(
         return id
     }
 
-    /**
-     * 旧版预置分类的图标语义不准：转账用钱包、退款用金额、未分类用通用分类。
-     * 只在用户没有改过图标时替换，并 bump updated_at，让云端同步能收到这次修正。
-     */
     private fun migrateCategoryIcons(db: SQLiteDatabase) {
         val at = stamp()
         val changes = listOf(
@@ -1035,10 +1010,6 @@ class FenDb(
         }
     }
 
-    /**
-     * 把「类型和名字都还是预置值、而且正好一条」的分类换成固定 id。
-     * 改过名、或多条同名的保留原 id，避免把用户自建的同名分类并错。
-     */
     private fun migrateBuiltinCategoryIds(db: SQLiteDatabase) {
         BuiltinCategories.all().forEach { entry ->
             val targetExists = db.rawQuery(
@@ -1062,7 +1033,6 @@ class FenDb(
         }
     }
 
-    /** 本机全部同步对象，带着各自的修改时间和墓碑。 */
     fun syncSnapshot(): SyncPayload {
         val categories = readableDatabase.query(
             "category",
@@ -1169,7 +1139,6 @@ class FenDb(
         )
     }
 
-    /** 把合并后的整份快照写回本机，保留每条记录原来的修改时间。 */
     fun applySync(payload: SyncPayload) {
         val db = writableDatabase
         db.beginTransaction()
@@ -1230,7 +1199,6 @@ class FenDb(
         }
     }
 
-    /** 打开同步时，把同步之前就存在的旧记录盖成这一刻。 */
     fun stampLegacyRecords(at: Long) {
         val db = writableDatabase
         val values = ContentValues().apply {
@@ -1271,8 +1239,33 @@ class FenDb(
         put("updated_by", stamp.updatedBy)
     }
 
+    fun pruneHistory(now: Long) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(
+                "sync_tombstone",
+                "deleted_at < ?",
+                arrayOf((now - TOMBSTONE_KEEP_MS).toString()),
+            )
+            val cutoff = now - MCP_HISTORY_KEEP_MS
+            db.execSQL(
+                "DELETE FROM mcp_batch_item WHERE batch_id IN " +
+                    "(SELECT id FROM mcp_batch WHERE created_at < ?)",
+                arrayOf(cutoff.toString()),
+            )
+            db.delete("mcp_batch", "created_at < ?", arrayOf(cutoff.toString()))
+            db.delete("mcp_idempotency", "created_at < ?", arrayOf(cutoff.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     private companion object {
         const val DB_VERSION = 13
+        const val TOMBSTONE_KEEP_MS = 180L * 24 * 60 * 60 * 1000
+        const val MCP_HISTORY_KEEP_MS = 30L * 24 * 60 * 60 * 1000
     }
 }
 
