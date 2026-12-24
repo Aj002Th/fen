@@ -95,7 +95,7 @@ fun SettingsScreen(
                 Column {
                     FenRow(
                         title = "分类管理",
-                        subtitle = "新增、编辑图标与颜色",
+                        subtitle = "编辑图标与颜色",
                         icon = FenIcons.Category,
                         tint = FenAccent.amber,
                         onClick = onOpenCategories,
@@ -103,7 +103,7 @@ fun SettingsScreen(
                     RowDivider()
                     FenRow(
                         title = "图片导入",
-                        subtitle = "支持一次选择多张账单截图",
+                        subtitle = "批量导入账单截图",
                         icon = FenIcons.PhotoLibrary,
                         tint = FenAccent.blue,
                         onClick = onOpenImageImport,
@@ -111,14 +111,15 @@ fun SettingsScreen(
                     RowDivider()
                     FenRow(
                         title = "支付后弹窗",
-                        subtitle = "支付完成时浮窗记一笔，不打开 Fen",
+                        subtitle = "支付完成时浮窗记一笔",
                         icon = FenIcons.Payments,
                         tint = FenAccent.green,
                         onClick = { showAutoPopupSheet = true },
                         trailing = {
-                            FenSwitch(
-                                checked = autoPopupEnabled,
-                                onCheckedChange = ::changeAutoPopup,
+                            Text(
+                                text = if (autoPopupEnabled) "已开启" else "已关闭",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Fen.colors.inkSoft,
                             )
                         },
                     )
@@ -131,7 +132,7 @@ fun SettingsScreen(
             FenCard {
                 FenRow(
                     title = "数据管理",
-                    subtitle = "导入、导出、备份与云端同步",
+                    subtitle = "导入、导出、备份与同步",
                     icon = FenIcons.FolderOpen,
                     tint = FenAccent.purple,
                     onClick = onOpenData,
@@ -145,7 +146,7 @@ fun SettingsScreen(
                 Column {
                     FenRow(
                         title = "统计看板",
-                        subtitle = "显示项、排序与明细选项",
+                        subtitle = "显示项、排序与明细",
                         icon = FenIcons.Tune,
                         tint = FenAccent.blue,
                         onClick = onOpenStatsBoard,
@@ -165,7 +166,7 @@ fun SettingsScreen(
                     RowDivider()
                     FenRow(
                         title = "本地 MCP",
-                        subtitle = "让 AI 在你的局域网里读写账本",
+                        subtitle = "在局域网读写账本",
                         icon = FenIcons.Link,
                         tint = FenAccent.blue,
                         onClick = onOpenMcp,
